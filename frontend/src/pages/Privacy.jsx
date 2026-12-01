@@ -89,8 +89,10 @@ export default function Privacy() {
             <tr><td>Render</td><td>서버 운영 · 접속 기록</td><td>미국</td></tr>
             <tr><td>Vercel</td><td>웹사이트 제공</td><td>미국 등</td></tr>
             <tr><td>토스페이먼츠</td><td>결제 처리</td><td>대한민국</td></tr>
-            <tr><td>이메일 발송 서비스(Google 또는 Resend)</td><td>인증코드 · 비밀번호 재설정 메일 발송</td><td>미국</td></tr>
-            <tr><td>Groq · Google(Gemini)</td><td>AI 분석 · 상담 답변 생성 (입력한 질문 내용만 전달하며 저장하지 않음)</td><td>미국</td></tr>
+            <tr><td>Brevo</td><td>인증코드 · 비밀번호 재설정 메일 발송</td><td>유럽연합(프랑스 등)</td></tr>
+            <tr><td>Groq · Cerebras · Google(Gemini)</td><td>AI 분석 · 상담 답변 생성 (입력한 질문 내용만 전달하며 저장하지 않음)</td><td>미국</td></tr>
+            <tr><td>Hugging Face</td><td>AI 상담 질문의 의미 검색용 변환(임베딩) (입력한 질문 내용만 전달하며 저장하지 않음)</td><td>미국</td></tr>
+            <tr><td>Google(Firebase)</td><td>앱 푸시 알림 발송 · 푸시 토큰 처리</td><td>미국</td></tr>
           </tbody>
         </table>
         <p>

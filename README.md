@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/dbc6fe18-7f63-40eb-988b-6548a2e3a6cf
 |------|-----|--------|
 | **서비스 (Frontend)** | https://gajeon.junyoungp.dev | Vercel |
 | **Backend** | FastAPI (Python 런타임) | Render |
-| **DB** | PostgreSQL + pgvector | Neon |
+| **DB** | PostgreSQL + pgvector | Supabase (서울 리전) |
 
 ### Backend 배포 (Render)
 
@@ -79,7 +79,7 @@ VITE_API_BASE=https://your-backend-name.onrender.com
 | Frontend | React 18, Vite, React Router |
 | Backend | FastAPI, Python 3.11 |
 | 인증 | JWT · 카카오/구글 OAuth2 소셜 로그인 |
-| DB / 캐시 | PostgreSQL + pgvector (Neon) |
+| DB / 캐시 | PostgreSQL + pgvector (Supabase) |
 | AI / LLM | Groq (openai/gpt-oss-120b → openai/gpt-oss-20b), Cerebras (gpt-oss-120b) |
 | 임베딩 | HuggingFace Inference API (sentence-transformers/all-MiniLM-L6-v2, 384차원) |
 | 예측 모델 | Holt-Winters · 계절 반영형 등 후보 중 품목별 백테스트로 선택 (순수 파이썬) |
@@ -135,7 +135,7 @@ YOUTUBE_API_KEY=
 GROQ_API_KEY=
 CEREBRAS_API_KEY=
 
-# PostgreSQL (Neon)
+# PostgreSQL (Supabase)
 DB_HOST=
 DB_PORT=5432
 DB_USER=postgres
