@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import LogoMark from './LogoMark'
 import styles from '../../styles/Navbar.module.css'
 import { useTheme } from '../../context/ThemeContext'
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -223,26 +224,7 @@ export default function Navbar() {
           <div className={styles.logo}
             onClick={() => navigate(mode === 'b2b' ? '/b2b' : '/')}
             style={{ cursor: 'pointer' }}>
-            <svg className={styles.logoIcon} viewBox="0 0 48 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="lgGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="var(--brand)"/>
-                  <stop offset="100%" stopColor="var(--brand)"/>
-                </linearGradient>
-              </defs>
-              {/* 플러그 프롱 (왼쪽) */}
-              <rect x="13" y="2" width="8" height="13" rx="3.5" fill="url(#lgGrad)"/>
-              {/* 플러그 프롱 (오른쪽) */}
-              <rect x="27" y="2" width="8" height="13" rx="3.5" fill="url(#lgGrad)"/>
-              {/* 바디 */}
-              <rect x="3" y="11" width="42" height="37" rx="10" fill="url(#lgGrad)"/>
-              {/* 막대 차트 — 왼쪽 */}
-              <rect x="10" y="31" width="8" height="10" rx="2.5" fill="white" fillOpacity="0.9"/>
-              {/* 막대 차트 — 가운데 */}
-              <rect x="20" y="23" width="8" height="18" rx="2.5" fill="white" fillOpacity="0.9"/>
-              {/* 막대 차트 — 오른쪽 */}
-              <rect x="30" y="27" width="8" height="14" rx="2.5" fill="white" fillOpacity="0.9"/>
-            </svg>
+            <LogoMark className={styles.logoIcon} />
             <span className={styles.logoText}>가전무쌍</span>
             {mode === 'b2b' && <span className={styles.b2bBadge}>B2B</span>}
           </div>

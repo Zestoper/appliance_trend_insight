@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import LogoMark from '../components/common/LogoMark'
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import styles from '../styles/Login.module.css';
@@ -98,7 +99,7 @@ export default function Login() {
 
             <div className={styles.card}>
                 <div className={styles.logo} onClick={() => navigate('/')}>
-                    <div className={styles.logoIcon}>A</div>
+                    <LogoMark size={28} />
                     <span className={styles.logoText}>가전무쌍</span>
                 </div>
 

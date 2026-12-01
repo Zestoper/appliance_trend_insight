@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
+import LogoMark from '../components/common/LogoMark'
 import styles from '../styles/Login.module.css'
 import s from '../styles/Signup.module.css'
 import { ArrowRight, CircleCheck, Hourglass, Mail, Search } from 'lucide-react'
@@ -16,7 +17,7 @@ export default function SignupPending() {
 
       <div className={`${styles.card} ${s.pendingCard}`}>
         <div className={styles.logo}>
-          <div className={styles.logoIcon}>A</div>
+          <LogoMark size={28} />
           <span className={styles.logoText}>가전무쌍</span>
         </div>
 
