@@ -24,6 +24,7 @@ import PaymentFail from './pages/PaymentFail'
 import Chat from './pages/Chat'
 import Privacy from './pages/Privacy'
 import Terms from './pages/Terms'
+import AccountDeletion from './pages/AccountDeletion'
 import SocialSignup from './pages/SocialSignup'
 
 export default function App() {
@@ -57,6 +58,7 @@ export default function App() {
             <Route path="/chat"              element={<Chat />} />
             <Route path="/privacy"           element={<Privacy />} />
             <Route path="/terms"             element={<Terms />} />
+            <Route path="/account-deletion"  element={<AccountDeletion />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>
