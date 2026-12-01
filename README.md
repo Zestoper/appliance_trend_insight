@@ -4,7 +4,7 @@
 ## 시연 영상
 https://github.com/user-attachments/assets/dbc6fe18-7f63-40eb-988b-6548a2e3a6cf
 
-**서비스**: https://appliance-trend-insight.vercel.app
+**서비스**: https://gajeon.junyoungp.dev
 > 백엔드는 Render 무료 플랜이라 처음 접속 시 서버가 깨어나는 데 최대 1분 정도 걸립니다.
 
 ---
@@ -13,7 +13,7 @@ https://github.com/user-attachments/assets/dbc6fe18-7f63-40eb-988b-6548a2e3a6cf
 
 | 구분 | URL | 플랫폼 |
 |------|-----|--------|
-| **서비스 (Frontend)** | https://appliance-trend-insight.vercel.app | Vercel |
+| **서비스 (Frontend)** | https://gajeon.junyoungp.dev | Vercel |
 | **Backend** | FastAPI (Python 런타임) | Render |
 | **DB** | PostgreSQL + pgvector | Neon |
 
