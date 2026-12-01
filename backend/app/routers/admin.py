@@ -1,6 +1,9 @@
 import asyncio
 
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from app.auth import require_admin
 from app.services.email_service import send_approval_email, send_rejection_email
@@ -14,7 +17,7 @@ async def admin_pending_users(_: dict = Depends(require_admin)):
     from app.database import fetchall
     rows = await fetchall(
         """
-        SELECT u.user_id, u.email, u.status, u.created_at,
+        SELECT u.user_id, u.email, u.status, u.created_at, u.tier, u.tier_expires_at,
                p.company_name, p.business_type, p.contact_phone
         FROM users u
         LEFT JOIN user_b2b_profiles p ON p.user_id = u.user_id
@@ -32,7 +35,7 @@ async def admin_all_b2b(status: str = "all", _: dict = Depends(require_admin)):
     if status in valid_statuses:
         rows = await fetchall(
             """
-            SELECT u.user_id, u.email, u.status, u.created_at,
+            SELECT u.user_id, u.email, u.status, u.created_at, u.tier, u.tier_expires_at,
                    p.company_name, p.business_type, p.contact_phone
             FROM users u
             LEFT JOIN user_b2b_profiles p ON p.user_id = u.user_id
@@ -46,7 +49,7 @@ async def admin_all_b2b(status: str = "all", _: dict = Depends(require_admin)):
     else:
         rows = await fetchall(
             """
-            SELECT u.user_id, u.email, u.status, u.created_at,
+            SELECT u.user_id, u.email, u.status, u.created_at, u.tier, u.tier_expires_at,
                    p.company_name, p.business_type, p.contact_phone
             FROM users u
             LEFT JOIN user_b2b_profiles p ON p.user_id = u.user_id
@@ -114,3 +117,32 @@ async def admin_reject_user(user_id: int, admin: dict = Depends(require_admin)):
     if user_row:
         _mail_in_background(send_rejection_email, user_row["email"], company_row["company_name"] if company_row else "")
     return {"message": "거절 완료"}
+
+
+_TIERS = ("free", "silver", "gold", "platinum")
+
+
+class TierUpdate(BaseModel):
+    tier: str
+    days: int | None = None  # 비우면 만료 없음
+
+
+@router.post("/users/{user_id}/tier")
+async def admin_set_tier(user_id: int, body: TierUpdate, _: dict = Depends(require_admin)):
+    """사업자 회원 등급을 관리자가 직접 정한다 (결제 없이 승인으로만 부여)."""
+    from app.database import execute, fetchone
+    if body.tier not in _TIERS:
+        raise HTTPException(status_code=400, detail="알 수 없는 등급입니다")
+    if body.days is not None and not 1 <= body.days <= 3650:
+        raise HTTPException(status_code=400, detail="기간은 1~3650일 사이로 정해 주세요")
+    user_row = await fetchone("SELECT user_type FROM users WHERE user_id = %s", (user_id,))
+    if not user_row:
+        raise HTTPException(status_code=404, detail="회원을 찾을 수 없습니다")
+    if user_row["user_type"] != "b2b":
+        raise HTTPException(status_code=400, detail="사업자 회원만 등급을 바꿀 수 있습니다")
+    expires_at = None
+    if body.tier != "free" and body.days:
+        expires_at = datetime.now(timezone.utc) + timedelta(days=body.days)
+    await execute("UPDATE users SET tier = %s, tier_expires_at = %s WHERE user_id = %s",
+                  (body.tier, expires_at, user_id))
+    return {"ok": True, "tier": body.tier, "tier_expires_at": expires_at.isoformat() if expires_at else None}

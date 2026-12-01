@@ -1,10 +1,9 @@
-import { useNavigate } from 'react-router-dom'
 import Navbar from './Navbar'
-import { TIER_LABEL, TIER_PRICES } from '../../config'
+import { TIER_LABEL } from '../../config'
+import { LEGAL } from '../../legal/legalInfo'
 import s from '../../styles/TierPaywall.module.css'
 
 export default function TierPaywall({ required, title, desc }) {
-  const navigate = useNavigate()
   return (
     <div className={s.page}>
       <Navbar />
@@ -17,10 +16,10 @@ export default function TierPaywall({ required, title, desc }) {
         </div>
         <p className={s.badge}>{TIER_LABEL[required]} 등급 전용</p>
         <h1 className={s.title}>{title || `${TIER_LABEL[required]} 등급부터 열람 가능합니다`}</h1>
-        <p className={s.desc}>{desc || '이 기능은 구독 등급을 업그레이드하면 바로 이용할 수 있어요.'}</p>
-        <button className={s.btn} onClick={() => navigate('/b2b/pricing')}>
-          {TIER_LABEL[required]} 구독하기 · 월 {TIER_PRICES[required]?.toLocaleString()}원
-        </button>
+        <p className={s.desc}>{desc || '사업자 회원 등급은 관리자 승인으로 부여돼요. 등급 변경이 필요하면 아래 메일로 문의해 주세요.'}</p>
+        <a className={s.btn} href={`mailto:${LEGAL.contactEmail}?subject=${encodeURIComponent('[등급 문의] ' + TIER_LABEL[required])}`}>
+          등급 문의하기
+        </a>
       </div>
     </div>
   )

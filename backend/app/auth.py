@@ -67,15 +67,18 @@ async def require_b2b(payload: dict = Depends(get_current_user)) -> dict:
 _TIER_RANK = {"free": 0, "silver": 1, "gold": 2, "platinum": 3}
 
 
+_TIER_LABELS = {"free": "무료", "silver": "실버", "gold": "골드", "platinum": "플래티넘"}
+
+
 def require_tier(min_tier: str):
     """등급 검증 의존성 팩토리. JWT에 등급을 넣지 않고 매 요청 DB에서 조회하므로
-    결제 직후 재로그인 없이 즉시 반영된다. admin은 모든 등급을 통과한다."""
+    관리자가 등급을 바꾸면 재로그인 없이 즉시 반영된다. admin은 모든 등급을 통과한다."""
     async def _dep(payload: dict = Depends(require_b2b)) -> dict:
         if payload.get("role") == "admin":
             return payload
         from app.database import get_user_tier
         tier = await get_user_tier(int(payload["sub"]))
         if _TIER_RANK.get(tier, 0) < _TIER_RANK[min_tier]:
-            raise HTTPException(status_code=402, detail=f"{min_tier} 등급 이상 구독이 필요합니다")
+            raise HTTPException(status_code=402, detail=f"{_TIER_LABELS.get(min_tier, min_tier)} 등급 이상에서 쓸 수 있는 기능이에요. 등급은 관리자 승인으로 부여돼요")
         return payload
     return _dep

@@ -4,7 +4,7 @@ import s from '../styles/Legal.module.css'
 import { LEGAL } from '../legal/legalInfo'
 
 // 개인정보처리방침 — 웹과 안드로이드 앱이 같은 주소(/privacy)를 쓴다 (스토어 등록용 URL)
-// 실제로 저장하는 항목은 backend 코드(users · user_b2c_profiles · user_b2b_profiles · price_alert · payments ·
+// 실제로 저장하는 항목은 backend 코드(users · user_b2c_profiles · user_b2b_profiles · price_alert ·
 // user_social_accounts · password_resets 테이블) 기준으로 적었다. 저장 항목이 바뀌면 여기도 고친다.
 export default function Privacy() {
   const { service, operator, privacyOfficer, privacyManager, contactEmail, effectiveDate } = LEGAL
@@ -48,11 +48,6 @@ export default function Privacy() {
               <td>목표 가격 도달 시 알림 제공</td>
             </tr>
             <tr>
-              <td>유료 구독 결제 (선택)</td>
-              <td>주문 번호 · 구독 등급 · 결제 금액 · 결제 상태</td>
-              <td>결제 처리 · 구독 관리 · 환불</td>
-            </tr>
-            <tr>
               <td>자동 수집</td>
               <td>접속 기록(서버 로그) · 기기의 화면 설정(다크모드 등)</td>
               <td>오류 확인 · 보안 · 서비스 개선</td>
@@ -60,7 +55,6 @@ export default function Privacy() {
           </tbody>
         </table>
         <p>
-          카드 번호 등 결제 수단 정보는 결제대행사(토스페이먼츠)가 직접 처리하며 운영자는 저장하지 않습니다.
           앱에서 제품 라벨 사진의 글자를 읽는 기능은 기기 안에서만 처리되며 사진은 서버로 전송되거나 저장되지 않습니다.
         </p>
 
@@ -70,7 +64,6 @@ export default function Privacy() {
           다만 관계 법령에 따라 보존이 필요한 경우 해당 기간 동안 보관합니다.
         </p>
         <ul>
-          <li>대금 결제 및 재화 등의 공급에 관한 기록: 5년 (전자상거래 등에서의 소비자보호에 관한 법률) — 탈퇴 시 회원 정보와 연결을 끊고 결제 내역만 보관</li>
           <li>서비스 접속 기록: 3개월 (통신비밀보호법)</li>
           <li>비밀번호 재설정 링크: 발급 후 만료 시까지 (사용하거나 만료되면 삭제)</li>
         </ul>
@@ -88,7 +81,6 @@ export default function Privacy() {
             <tr><td>Supabase</td><td>회원 정보 데이터베이스 보관</td><td>대한민국(서울 리전)</td></tr>
             <tr><td>Render</td><td>서버 운영 · 접속 기록</td><td>미국</td></tr>
             <tr><td>Vercel</td><td>웹사이트 제공</td><td>미국 등</td></tr>
-            <tr><td>토스페이먼츠</td><td>결제 처리</td><td>대한민국</td></tr>
             <tr><td>Brevo</td><td>인증코드 · 비밀번호 재설정 메일 발송</td><td>유럽연합(프랑스 등)</td></tr>
             <tr><td>Groq · Cerebras · Google(Gemini)</td><td>AI 분석 · 상담 답변 생성 (입력한 질문 내용만 전달하며 저장하지 않음)</td><td>미국</td></tr>
             <tr><td>Hugging Face</td><td>AI 상담 질문의 의미 검색용 변환(임베딩) (입력한 질문 내용만 전달하며 저장하지 않음)</td><td>미국</td></tr>

@@ -56,4 +56,6 @@
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+  display: inline-block;
+  text-decoration: none;
 }

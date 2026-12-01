@@ -198,10 +198,10 @@ export default function MyPage() {
             </div>
           )}
 
-          {/* 구독 등급 (B2B 전용) */}
+          {/* 이용 등급 (B2B 전용 · 관리자가 부여) */}
           {isB2B && (user?.status === 'active' || isAdmin) && (
             <div className={s.section}>
-              <p className={s.sectionTitle}>구독 등급</p>
+              <p className={s.sectionTitle}>이용 등급</p>
               <div className={s.infoRow}>
                 <span className={s.infoKey}>현재 등급</span>
                 <span className={s.infoVal}>
@@ -211,9 +211,7 @@ export default function MyPage() {
                   )}
                 </span>
               </div>
-              <button className={s.homeBtn} style={{ marginTop: 12 }} onClick={() => navigate('/b2b/pricing')}>
-               구독 관리 / 업그레이드 <ArrowRight size="1em" />
-              </button>
+              <p className={s.infoKey} style={{ marginTop: 8 }}>등급은 관리자 승인으로 부여돼요</p>
             </div>
           )}
 
@@ -307,7 +305,7 @@ export default function MyPage() {
             <div className={s.withdrawBox}>
               <p className={s.withdrawTitle}>정말 탈퇴하시겠어요?</p>
               <p className={s.withdrawDesc}>
-                회원 정보와 가격 알림이 모두 지워지고 되돌릴 수 없어요. 결제 내역은 법에 따라 5년간 회원 정보 없이 보관돼요.
+                회원 정보와 가격 알림이 모두 지워지고 되돌릴 수 없어요.
               </p>
               <input
                 className={s.withdrawInput}

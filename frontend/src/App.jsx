@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider } from './context/AuthContext'
 import Home from './pages/Home'
@@ -18,9 +18,6 @@ import Admin from './pages/Admin'
 import MyPage from './pages/MyPage'
 import B2BHome from './pages/B2BHome'
 import B2BAnalysis from './pages/B2BAnalysis'
-import B2BPricing from './pages/B2BPricing'
-import PaymentSuccess from './pages/PaymentSuccess'
-import PaymentFail from './pages/PaymentFail'
 import Chat from './pages/Chat'
 import Privacy from './pages/Privacy'
 import Terms from './pages/Terms'
@@ -52,9 +49,8 @@ export default function App() {
             <Route path="/mypage"            element={<MyPage />} />
             <Route path="/b2b"               element={<B2BHome />} />
             <Route path="/b2b/analysis"      element={<B2BAnalysis />} />
-            <Route path="/b2b/pricing"       element={<B2BPricing />} />
-            <Route path="/b2b/payments/success" element={<PaymentSuccess />} />
-            <Route path="/b2b/payments/fail"     element={<PaymentFail />} />
+            {/* 결제는 출시에서 뺐다. 옛 요금제 주소로 들어오면 B2B 홈으로 보낸다 */}
+            <Route path="/b2b/pricing"       element={<Navigate to="/b2b" replace />} />
             <Route path="/chat"              element={<Chat />} />
             <Route path="/privacy"           element={<Privacy />} />
             <Route path="/terms"             element={<Terms />} />
