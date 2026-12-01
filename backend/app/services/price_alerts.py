@@ -241,7 +241,7 @@ async def create_alert(user_id: int, product_name: str, target_price, current_pr
     limit, tier = await alert_limit(user_id, business)
     if business:
         if count >= limit:
-            # 앱 Play 결제 정책 때문에 결제 · 구독 안내는 넣지 않는다
+            # 결제는 없다. 등급은 관리자 승인으로만 부여된다
             raise HTTPException(status_code=402,
                                 detail=f"가격 알림은 {TIER_LABELS.get(tier, '무료')} 등급에서 {limit}개까지 등록할 수 있어요")
     elif count >= limit:

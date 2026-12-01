@@ -1,9 +1,7 @@
-import { useNavigate } from 'react-router-dom'
 import { hasTier, TIER_LABEL } from '../../config'
 import s from '../../styles/BlurGate.module.css'
 
 export default function BlurGate({ tier, required, label, children }) {
-  const navigate = useNavigate()
   if (hasTier(tier, required)) return children
 
   return (
@@ -17,9 +15,7 @@ export default function BlurGate({ tier, required, label, children }) {
           </svg>
         </div>
         <p className={s.overlayTitle}>{label || `${TIER_LABEL[required]} 등급부터 열람 가능`}</p>
-        <button className={s.overlayBtn} onClick={() => navigate('/b2b/pricing')}>
-          {TIER_LABEL[required]} 구독하기
-        </button>
+        <p className={s.overlayDesc}>등급은 관리자 승인으로 부여돼요</p>
       </div>
     </div>
   )

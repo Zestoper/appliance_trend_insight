@@ -36,7 +36,6 @@ from app.routers.admin import router as admin_router
 from app.routers.user import router as user_router
 from app.routers.analysis import router as analysis_router
 from app.routers.b2b import router as b2b_router
-from app.routers.payments import router as payments_router
 
 if TYPE_CHECKING:
     from app.rag_service import RAGService
@@ -155,7 +154,7 @@ app.include_router(admin_router)
 app.include_router(user_router)
 app.include_router(analysis_router)
 app.include_router(b2b_router)
-app.include_router(payments_router)
+# 결제(토스페이먼츠)는 출시에서 뺐다. 다시 켤 때 app/routers/payments.py를 등록하면 된다
 
 
 # UptimeRobot 무료 모니터는 HEAD 로 확인한다 → GET 만 받으면 405 로 "Down" 표시됨

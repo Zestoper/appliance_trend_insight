@@ -276,14 +276,6 @@ export default function Navbar() {
                 B2B 분석
               </li>
             )}
-            {mode === 'b2b' && (
-              <li
-                className={styles.navItem}
-                onClick={() => { setOpenDropdown(null); navigate('/b2b/pricing') }}
-              >
-                요금제
-              </li>
-            )}
           </ul>
 
           <div className={styles.navRight}>
@@ -480,16 +472,6 @@ export default function Navbar() {
                   <button className={styles.mobileSectionHead}
                     onClick={() => { setMenuOpen(false); navigate('/b2b/analysis') }}>
                     B2B 분석
-                  </button>
-                </div>
-              )}
-
-              {/* 요금제 (b2b 모드일 때) */}
-              {mode === 'b2b' && (
-                <div className={styles.mobileSection}>
-                  <button className={styles.mobileSectionHead}
-                    onClick={() => { setMenuOpen(false); navigate('/b2b/pricing') }}>
-                    요금제
                   </button>
                 </div>
               )}

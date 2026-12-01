@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import s from '../styles/Admin.module.css'
-import { API_BASE } from '../config'
+import { API_BASE, TIER_LABEL } from '../config'
 import { ArrowLeft, ArrowRight, Ban, Building2, CircleCheck, CircleX, ClipboardList, Hourglass, Inbox, Lock, Mail, Phone, ShieldCheck } from 'lucide-react'
 
 const API = API_BASE
@@ -18,6 +18,14 @@ const STATUS_META = {
   active:   { label: '승인완료', color: 'var(--verdict-best)', bg: 'color-mix(in srgb, var(--verdict-best) 12%, transparent)', border: 'color-mix(in srgb, var(--verdict-best) 30%, transparent)', icon: CircleCheck },
   rejected: { label: '거절됨', color: 'var(--verdict-wait)', bg: 'color-mix(in srgb, var(--verdict-wait) 12%, transparent)', border: 'color-mix(in srgb, var(--verdict-wait) 30%, transparent)', icon: CircleX },
 }
+
+// 등급 부여 기간 (결제 없이 관리자가 정한다)
+const TIER_PERIODS = [
+  { days: '', label: '기간 없음' },
+  { days: 30, label: '30일' },
+  { days: 90, label: '90일' },
+  { days: 365, label: '1년' },
+]
 
 const TABS = [
   { key: 'all', label: '전체' },
@@ -36,6 +44,7 @@ export default function Admin() {
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
   const [busy, setBusy] = useState({})
+  const [tierDraft, setTierDraft] = useState({})
 
   const isAdmin = user?.role === 'admin'
 
@@ -84,6 +93,29 @@ export default function Admin() {
     }
   }
 
+  async function handleTier(u) {
+    const draft = tierDraft[u.user_id] || {}
+    const tier = draft.tier ?? u.tier ?? 'free'
+    const days = draft.days ? Number(draft.days) : null
+    setBusy(prev => ({ ...prev, [u.user_id]: true }))
+    try {
+      const res = await fetch(`${API}/api/admin/users/${u.user_id}/tier`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tier, days }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.detail)
+      showToast(`${TIER_LABEL[tier]} 등급으로 바꿨어요`)
+      setTierDraft(prev => ({ ...prev, [u.user_id]: undefined }))
+      fetchUsers(tab)
+    } catch (e) {
+      showToast(e.message || '등급을 바꾸지 못했습니다', 'error')
+    } finally {
+      setBusy(prev => ({ ...prev, [u.user_id]: false }))
+    }
+  }
+
   if (!user) {
     return (
       <div className={s.denied}>
@@ -115,7 +147,7 @@ export default function Admin() {
         <div className={s.titleGroup}>
           <span className={s.badge}><ShieldCheck size="1em" /> Admin</span>
           <h1 className={s.title}>B2B 사업자 관리</h1>
-          <p className={s.sub}>사업자 계정 승인·거절·재활성화를 관리하세요</p>
+          <p className={s.sub}>사업자 계정 승인 · 거절과 이용 등급을 관리하세요</p>
         </div>
         <button className={s.homeBtn} onClick={() => navigate('/')}><ArrowLeft size="1em" /> 홈으로</button>
       </div>
@@ -205,6 +237,40 @@ export default function Admin() {
                       </span>
                     )}
                   </div>
+                  {/* 이용 등급: 결제 없이 관리자가 부여 (승인된 사업자만) */}
+                  {u.status === 'active' && (
+                    <div className={s.tierRow}>
+                      <span className={s.tierNow}>
+                        현재 {TIER_LABEL[u.tier || 'free']}
+                        {u.tier && u.tier !== 'free' && (u.tier_expires_at ? ` · ${formatDate(u.tier_expires_at)}까지` : ' · 기간 없음')}
+                      </span>
+                      <select
+                        className={s.tierSelect}
+                        aria-label="등급"
+                        value={tierDraft[u.user_id]?.tier ?? u.tier ?? 'free'}
+                        onChange={e => setTierDraft(prev => ({ ...prev, [u.user_id]: { ...prev[u.user_id], tier: e.target.value } }))}
+                      >
+                        {Object.entries(TIER_LABEL).map(([key, label]) => (
+                          <option key={key} value={key}>{label}</option>
+                        ))}
+                      </select>
+                      <select
+                        className={s.tierSelect}
+                        aria-label="기간"
+                        value={tierDraft[u.user_id]?.days ?? ''}
+                        onChange={e => setTierDraft(prev => ({ ...prev, [u.user_id]: { ...prev[u.user_id], days: e.target.value } }))}
+                      >
+                        {TIER_PERIODS.map(p => <option key={p.label} value={p.days}>{p.label}</option>)}
+                      </select>
+                      <button
+                        className={s.tierBtn}
+                        disabled={!!busy[u.user_id]}
+                        onClick={() => handleTier(u)}
+                      >
+                        등급 적용
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <span className={s.cardDate}>{formatDate(u.created_at)}</span>
