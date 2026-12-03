@@ -251,7 +251,7 @@ export default function B2BAnalysis() {
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
-        // 503(다나와 점검 등)은 "검색된 상품이 없습니다" 대신 서버가 준 안내 문구를 보여 준다
+        // 503(다나와 점검 · 접속 차단 등)은 "검색된 상품이 없습니다" 대신 서버가 준 안내 문구를 보여 준다
         setError(json.detail || '상품 검색이 잠시 안 돼요. 잠시 후 다시 시도해 주세요.')
         return
       }
@@ -411,7 +411,7 @@ export default function B2BAnalysis() {
           {error && <div className={s.error}>{error}</div>}
           {!searching && staleAt && products && (
             <div className={s.staleNotice}>
-              다나와 점검으로 실시간 가격을 가져올 수 없어 {new Date(staleAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준 저장된 정보를 보여 드려요.
+              다나와에서 실시간 가격을 받아오지 못해 {new Date(staleAt).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준 저장된 정보를 보여 드려요. 지금 가격과 다를 수 있어요.
             </div>
           )}
 

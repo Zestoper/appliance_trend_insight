@@ -1143,7 +1143,7 @@
   white-space: nowrap;
 }
 
-/* 다나와 점검 등으로 저장된 정보를 보여 줄 때 */
+/* 다나와 점검 · 접속 차단 등으로 저장된 정보를 보여 줄 때 */
 .staleNotice {
   margin: 12px 0;
   padding: 12px 16px;

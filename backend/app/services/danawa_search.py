@@ -484,7 +484,7 @@ async def danawa_search_products(
 
     result = {"items": page_items, "total": total, "page": page, "display": display}
     if stored_at:
-        # 화면에서 "다나와 점검 중이라 ○월 ○일에 저장된 정보예요"를 보여 줄 수 있게 알려 준다
+        # 화면에서 "다나와에서 못 받아와 ○월 ○일에 저장된 정보예요"를 보여 줄 수 있게 알려 준다 (점검 · 403 차단 모두)
         from datetime import datetime, timezone, timedelta
         result["stale"] = True
         result["stale_at"] = datetime.fromtimestamp(stored_at, timezone(timedelta(hours=9))).isoformat(timespec="minutes")
