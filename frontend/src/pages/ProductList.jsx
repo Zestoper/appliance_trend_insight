@@ -65,7 +65,7 @@ export default function ProductList() {
     )
       .then(async r => {
         const data = await r.json().catch(() => ({}))
-        // 503 등은 빈 목록이 아니라 서버가 준 안내 문구를 보여 준다 (예: 다나와 점검 중)
+        // 503 등은 빈 목록이 아니라 서버가 준 안내 문구를 보여 준다 (예: 다나와 점검 · 접속 차단)
         if (!r.ok) throw new Error(data.detail || '상품을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
         return data
       })
@@ -165,7 +165,7 @@ export default function ProductList() {
 
         {!loading && staleAt && (
           <div className={styles.staleNotice}>
-            다나와 점검으로 실시간 가격을 가져올 수 없어 {new Date(staleAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준 저장된 정보를 보여 드려요.
+            다나와에서 실시간 가격을 받아오지 못해 {new Date(staleAt).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준 저장된 정보를 보여 드려요. 지금 가격과 다를 수 있어요.
           </div>
         )}
 

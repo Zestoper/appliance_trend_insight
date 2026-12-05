@@ -151,7 +151,7 @@ async def search_products(
             )
         except DanawaUnavailable as e:
             print(f"[search] 다나와 점검 · 차단 '{query}': {e}")
-            raise HTTPException(status_code=503, detail="상품 정보를 가져오는 다나와가 점검 중이에요. 잠시 후 다시 시도해 주세요.")
+            raise HTTPException(status_code=503, detail="상품 정보를 가져오는 다나와에 지금 연결되지 않아요. 잠시 후 다시 시도해 주세요.")
         except Exception as e:
             print(f"[search] 다나와 검색 실패 '{query}': {type(e).__name__}: {e}")
             raise HTTPException(status_code=503, detail="상품 검색이 잠시 느려요. 잠시 후 다시 시도해 주세요.")
