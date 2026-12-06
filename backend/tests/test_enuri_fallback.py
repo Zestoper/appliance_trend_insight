@@ -30,10 +30,11 @@ def normal(name, price):
             "priceInfo": {"price": price, "mallName": "11번가"}, "category": {"fullPath": ["냉장고", "양문형 냉장고"]}}
 
 
-def enuri_html(items, split=True):
+def enuri_html(items, split=True, total_pages=None):
     """에누리 검색 페이지처럼 initProductList를 self.__next_f.push 조각에 실어 보낸다 (조각 두 개에 걸쳐서)."""
     payload = '70:["$","div",null,{"data":{"initProductList":' + json.dumps(
-        {"listCount": {"total": len(items)}, "items": items}, ensure_ascii=False, separators=(",", ":")) + '}}]\n'
+        {"listCount": {"total": len(items)}, "totalPages": total_pages or 1, "items": items},
+        ensure_ascii=False, separators=(",", ":")) + '}}]\n'
     parts = [payload[: len(payload) // 2], payload[len(payload) // 2:]] if split else [payload]
     pad = "<div>" + "a" * 25000 + "</div>"
     pushes = "".join(f"<script>self.__next_f.push([1,{json.dumps(p, ensure_ascii=False)}])</script>" for p in parts)
@@ -60,7 +61,8 @@ class FakeClient:
     async def get(self, url, params=None, headers=None):
         host = httpx.URL(url).host
         FakeClient.calls.append(host)
-        status, text = FakeClient.routes.get(host, (404, ""))
+        route = FakeClient.routes.get(host, (404, ""))
+        status, text = route(params or {}) if callable(route) else route
         req = httpx.Request("GET", httpx.URL(url, params=params))
         return httpx.Response(status, text=text, request=req)
 
@@ -68,6 +70,7 @@ class FakeClient:
 def setup(monkeypatch, routes):
     for c in (d._CACHE, d._LIST_CACHE, d._LIST_FAILED, d._blocked, e._CACHE, e._LIVE_PRICE_CACHE):
         c.clear()
+    e._daily.update(day="", count=0)
     e._blocked_at = 0.0
     e._last_request_at = 0.0
     monkeypatch.setattr(e, "_MIN_INTERVAL", 0.0)
@@ -169,3 +172,78 @@ def test_저장된_에누리_가격기록은_에누리_링크로():
     assert it["id"] == "enuri:136232146"
     assert it["link"] == "https://price.enuri.com/catalog/136232146"
     assert it["mallName"] == "에누리 최저가비교"
+
+
+def paged_enuri(total_pages=12, per_page=40):
+    """page 값마다 다른 냉장고 40개를 돌려주는 에누리 (전체 total_pages페이지)."""
+    def route(params):
+        pg = int(params.get("page", 1))
+        FakeClient.pages_asked.append(pg)
+        items = [model(pg * 1000 + i, f"LG전자 디오스 M{pg:02d}{i:02d}", 1000000 + i, FRIDGE) for i in range(per_page)]
+        return 200, enuri_html(items, total_pages=total_pages)
+    return route
+
+
+def setup_paged(monkeypatch, total_pages=12):
+    setup(monkeypatch, {"search.danawa.com": (403, ""), "prod.danawa.com": (403, ""),
+                        "price.enuri.com": paged_enuri(total_pages)})
+    FakeClient.pages_asked = []
+
+
+def test_처음엔_1페이지만_받고_어림_개수를_알려준다(monkeypatch):
+    setup_paged(monkeypatch)
+    res = run(d.danawa_search_products("냉장고", page=1, display=15, category="냉장고"))
+    assert FakeClient.pages_asked == [1]
+    assert len(res["items"]) == 15
+    assert res["more_available"] is True
+    assert res["total"] == 400   # 40개 × 최대 10페이지로 어림
+
+
+def test_목록을_넘기면_모자란_만큼만_다음_페이지를_받는다(monkeypatch):
+    setup_paged(monkeypatch)
+    run(d.danawa_search_products("냉장고", page=1, display=15, category="냉장고"))
+    FakeClient.pages_asked = []
+    res = run(d.danawa_search_products("냉장고", page=4, display=15, category="냉장고"))   # 46~60번째 → 2페이지 필요
+    assert FakeClient.pages_asked == [2]
+    assert [it["id"] for it in res["items"]][0] == "enuri:2005"
+    # 한 번 받은 페이지는 다시 요청하지 않는다
+    FakeClient.pages_asked = []
+    run(d.danawa_search_products("냉장고", page=3, display=15, category="냉장고"))
+    assert FakeClient.pages_asked == []
+
+
+def test_최대_10페이지에서_멈추고_정확한_개수를_준다(monkeypatch):
+    setup_paged(monkeypatch)
+    run(d.danawa_search_products("냉장고", page=1, display=15, category="냉장고"))
+    res = run(d.danawa_search_products("냉장고", page=30, display=15, category="냉장고"))
+    assert max(FakeClient.pages_asked) == 10
+    assert res["total"] == 400 and "more_available" not in res
+    assert res["items"] == []
+
+
+def test_에누리_전체_페이지가_적으면_거기까지만(monkeypatch):
+    setup_paged(monkeypatch, total_pages=2)
+    res = run(d.danawa_search_products("냉장고", page=1, display=15, category="냉장고"))
+    assert res["total"] == 80   # 2페이지까지만 있으니 어림값도 80
+    res = run(d.danawa_search_products("냉장고", page=6, display=15, category="냉장고"))
+    assert FakeClient.pages_asked == [1, 2]
+    assert res["total"] == 80 and "more_available" not in res
+
+
+def test_뒤에서_미리_만들_때는_처음부터_3페이지(monkeypatch):
+    setup_paged(monkeypatch)
+
+    async def bg():
+        d.background_fetch.set(True)
+        return await d.danawa_search_products("냉장고", page=1, display=15, category="냉장고")
+    res = run(bg())
+    assert FakeClient.pages_asked == [1, 2, 3]
+    assert res["more_available"] is True
+
+
+def test_하루_상한을_넘으면_다음_페이지는_받지_않는다(monkeypatch):
+    setup_paged(monkeypatch)
+    e._daily.update(day=e._today(), count=e.DAILY_LIMIT)
+    res = run(d.danawa_search_products("냉장고", page=4, display=15, category="냉장고"))
+    assert FakeClient.pages_asked == [1]   # 새 검색 1페이지는 허용 · 2페이지부터 막음
+    assert res["items"] == [] and res["total"] == 40

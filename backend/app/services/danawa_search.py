@@ -473,18 +473,7 @@ def _danawa_query(query: str) -> str:
     return q or (query or "").strip()
 
 
-async def danawa_search_products(
-    query: str,
-    page: int = 1,
-    display: int = 15,
-    sort: str = "sim",
-    category: str | None = None,
-) -> dict:
-    """네이버 쇼핑 검색(shop.json)이 막혀 있는 동안 다나와 통합검색을 긁어 동일한 응답 형태로 반환
-    (다나와가 막히면 에누리 → 저장된 정보 순서로 대신한다 · _fetch_items_or_stored).
-    다나와는 검색 결과를 한 페이지에 최대 40~50개 정도만 내려주므로, 여러 페이지를 합치는 대신
-    한 번의 요청 결과 안에서 필터링·정렬·페이지네이션을 전부 처리한다."""
-    raw, stored_at = await _fetch_items_or_stored(_danawa_query(query))
+def _filter_sort(raw: list[dict], query: str, category: str | None, sort: str) -> list[dict]:
     items = list(raw)
 
     # 다나와 카테고리로 먼저 거른다 (정확도가 제목 글자보다 훨씬 높다)
@@ -529,11 +518,59 @@ async def danawa_search_products(
     elif sort == "dsc":
         items.sort(key=lambda x: x["price"], reverse=True)
 
-    total = len(items)
+    return items
+
+
+# 다음 에누리 페이지를 이어 받을 때 쓰는 시간 (사용자 검색 제한 20초 안에 끝나도록)
+_MORE_PAGES_BUDGET = 12.0
+
+
+async def danawa_search_products(
+    query: str,
+    page: int = 1,
+    display: int = 15,
+    sort: str = "sim",
+    category: str | None = None,
+) -> dict:
+    """네이버 쇼핑 검색(shop.json)이 막혀 있는 동안 다나와 통합검색을 긁어 동일한 응답 형태로 반환
+    (다나와가 막히면 에누리 → 저장된 정보 순서로 대신한다 · _fetch_items_or_stored).
+    다나와는 검색 결과를 한 페이지에 최대 40~50개 정도만 내려주므로, 여러 페이지를 합치는 대신
+    한 번의 요청 결과 안에서 필터링·정렬·페이지네이션을 전부 처리한다."""
+    q = _danawa_query(query)
+    raw, stored_at = await _fetch_items_or_stored(q)
+    items = _filter_sort(raw, query, category, sort)
+
+    # 에누리 결과면 1페이지(40개)만 받아 둔 상태다 — 사용자가 목록을 넘겨 모자라면 그때 다음 페이지를 이어 받는다
+    more_available = False
+    from app.services import enuri_search as enuri
+    if not stored_at and raw and enuri.is_enuri_id(raw[0].get("id")):
+        need = page * display
+        started = time.monotonic()
+        seen = {it["id"] for it in raw}
+        while len(items) < need and time.monotonic() - started < _MORE_PAGES_BUDGET:
+            more = await enuri.fetch_next_page(q, background=background_fetch.get())
+            if not more:
+                break
+            raw = list(raw) + [it for it in more if it["id"] not in seen]
+            seen.update(it["id"] for it in more)
+            items = _filter_sort(raw, query, category, sort)
+        loaded, last = enuri.loaded_pages(q)
+        more_available = loaded < last and enuri.can_fetch_more()
+        if more_available and loaded:
+            # 아직 안 받은 페이지가 있으면 받은 비율로 전체 개수를 어림한다 (화면의 페이지 번호용 · 넘기면 실제로 받는다)
+            estimated = len(items) * last // loaded
+            total_hint = max(len(items), estimated)
+        else:
+            total_hint = len(items)
+    else:
+        total_hint = len(items)
+
     start = (page - 1) * display
     page_items = items[start:start + display]
 
-    result = {"items": page_items, "total": total, "page": page, "display": display}
+    result = {"items": page_items, "total": total_hint, "page": page, "display": display}
+    if more_available:
+        result["more_available"] = True
     if stored_at:
         # 화면에서 "다나와에서 못 받아와 ○월 ○일에 저장된 정보예요"를 보여 줄 수 있게 알려 준다 (점검 · 403 차단 모두)
         from datetime import datetime, timezone, timedelta

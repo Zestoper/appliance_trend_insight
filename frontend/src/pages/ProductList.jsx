@@ -44,6 +44,7 @@ export default function ProductList() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [staleAt, setStaleAt] = useState(null)   // 다나와가 안 돼서 저장된 정보를 보여 줄 때 그 저장 시각
+  const [moreAvailable, setMoreAvailable] = useState(false)   // 에누리에서 아직 안 받은 페이지가 있어 개수가 어림값일 때
   const [searchTerm, setSearchTerm] = useState('')
   const [filterState, setFilterState] = useState({ selectedBrands: [], priceRange: null })
   const [sort, setSort] = useState({ label: '관련도순', api: 'sim', client: null })
@@ -73,6 +74,7 @@ export default function ProductList() {
         setProducts(data.items ?? [])
         setTotal(data.total ?? 0)
         setStaleAt(data.stale ? data.stale_at : null)
+        setMoreAvailable(!!data.more_available)
         setLoading(false)
       })
       .catch(e => {
@@ -149,7 +151,7 @@ export default function ProductList() {
         <div className={styles.header}>
           <h1 className={styles.title}>{category}</h1>
           <p className={styles.sub}>
-            {total > 0 ? `${total.toLocaleString()}개 제품` : loading ? '검색 중...' : '0개 제품'} · 실시간 트렌드 분석
+            {total > 0 ? `${moreAvailable ? '약 ' : ''}${total.toLocaleString()}개 제품` : loading ? '검색 중...' : '0개 제품'} · 실시간 트렌드 분석
           </p>
         </div>
 

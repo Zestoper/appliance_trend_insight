@@ -5,6 +5,9 @@
 - 결과는 다나와 검색(_item_from_json)과 같은 모양으로 돌려준다. 상품번호는 다나와 번호와 섞이지 않게 "enuri:" 를 붙인다
   (가격 기록 · 매일 수집은 숫자만 있는 다나와 번호만 대상으로 하므로 에누리 상품이 섞여 들어가지 않는다).
 - 가격비교 묶음 상품(type=model)만 쓴다. 쇼핑몰 단일 상품(type=normal)은 번호가 0이라 쓰지 않는다.
+- 검색 한 페이지가 40개다. 처음엔 1페이지만 받고 사용자가 목록을 넘기면 그때 다음 페이지를 받는다 (최대 MAX_PAGES).
+  뒤에서 미리 만드는 작업(트렌드 등)은 처음부터 BACKGROUND_PAGES만큼 받는다.
+  에누리에 부담을 주지 않도록 하루 요청 수를 DAILY_LIMIT으로 묶는다 (넘으면 1페이지까지만).
 """
 import asyncio
 import json
@@ -22,9 +25,16 @@ _HEADERS = {
 }
 _RENTAL_KW = ["렌탈", "월렌탈", "렌탈료", "리스", "렌트", "월정액", "구독"]
 
-_CACHE: dict[str, tuple[float, list[dict]]] = {}
+MAX_PAGES = 10          # 검색 하나에서 넘겨 볼 수 있는 최대 페이지 (40개 × 10 = 400개)
+BACKGROUND_PAGES = 3    # 트렌드 등 뒤에서 미리 받을 때 (120개)
+DAILY_LIMIT = 2000      # 하루 에누리 요청 상한 — 넘으면 그날은 1페이지(새 검색)만
+
+# (검색어, 페이지) → (받은 시각, 상품, 에누리 전체 페이지 수)
+_CACHE: dict[tuple[str, int], tuple[float, list[dict], int]] = {}
 _CACHE_TTL = 1800   # 30분
-_CACHE_MAX = 200
+_CACHE_MAX = 600
+
+_daily = {"day": "", "count": 0}
 
 # 에누리 페이지도 1.7MB라 사용자 요청 · 뒤에서 도는 작업 각각 한 번에 하나만 받는다 (메모리 · 상대 서버 부담)
 _SEM = asyncio.Semaphore(1)
@@ -41,6 +51,25 @@ _blocked_at = 0.0
 
 class EnuriUnavailable(RuntimeError):
     """에누리가 차단 · 점검 등으로 검색 페이지가 아닌 응답을 줬을 때."""
+
+
+class EnuriDailyLimit(EnuriUnavailable):
+    """오늘 에누리 요청 상한(DAILY_LIMIT)을 넘어 다음 페이지를 받지 않을 때."""
+
+
+def _today() -> str:
+    from datetime import datetime, timezone, timedelta
+    return datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d")
+
+
+def _count_request(page: int) -> None:
+    """요청 한 번을 센다. 상한을 넘었으면 2페이지부터는 막는다 (새 검색 1페이지는 계속 허용)."""
+    day = _today()
+    if _daily["day"] != day:
+        _daily["day"], _daily["count"] = day, 0
+    if page > 1 and _daily["count"] >= DAILY_LIMIT:
+        raise EnuriDailyLimit(f"오늘 에누리 요청 {DAILY_LIMIT}번을 넘어 다음 페이지는 받지 않음")
+    _daily["count"] += 1
 
 
 def is_enuri_id(pid: str | None) -> bool:
@@ -149,12 +178,21 @@ def _item(p: dict) -> dict | None:
     }
 
 
-def parse_search_html(html: str) -> list[dict]:
+def parse_search_page(html: str) -> tuple[list[dict], int]:
+    """(상품 목록, 에누리 전체 페이지 수)"""
     data = _extract_product_list(html)
     if not data:
-        return []
+        return [], 0
     items = [it for it in (_item(p) for p in (data.get("items") or []) if isinstance(p, dict)) if it]
-    return [it for it in items if not any(kw in it["title"] for kw in _RENTAL_KW)]
+    try:
+        total_pages = int(data.get("totalPages") or 1)
+    except (TypeError, ValueError):
+        total_pages = 1
+    return [it for it in items if not any(kw in it["title"] for kw in _RENTAL_KW)], total_pages
+
+
+def parse_search_html(html: str) -> list[dict]:
+    return parse_search_page(html)[0]
 
 
 def _check_page(resp) -> None:
@@ -169,37 +207,108 @@ def _check_page(resp) -> None:
         raise EnuriUnavailable(f"에누리 응답이 검색 페이지가 아님: len={len(resp.text)}")
 
 
-async def enuri_search_items(query: str, background: bool = False) -> list[dict]:
-    """에누리 검색 결과 (첫 페이지 · 최대 40개). 막혀 있으면 EnuriUnavailable."""
-    query = (query or "").strip()
-    cached = _CACHE.get(query)
-    if cached and time.time() - cached[0] < _CACHE_TTL:
-        return cached[1]
+def _cached(query: str, page: int):
+    c = _CACHE.get((query, page))
+    if c and time.time() - c[0] < _CACHE_TTL:
+        return c
+    return None
+
+
+async def _fetch_page(query: str, page: int, background: bool) -> tuple[list[dict], int]:
+    """에누리 검색 한 페이지 (상품, 전체 페이지 수). 막혀 있으면 EnuriUnavailable."""
+    c = _cached(query, page)
+    if c:
+        return c[1], c[2]
     if enuri_blocked():
         raise EnuriUnavailable("에누리 최근 차단으로 잠시 쉬는 중")
 
     async with (_BG_SEM if background else _SEM):
-        cached = _CACHE.get(query)
-        if cached and time.time() - cached[0] < _CACHE_TTL:
-            return cached[1]
+        c = _cached(query, page)   # 기다리는 동안 다른 요청이 받아 왔으면 그걸 쓴다
+        if c:
+            return c[1], c[2]
+        _count_request(page)
         await _pace()
+        params = {"keyword": query}
+        if page > 1:
+            params["page"] = page
         try:
             async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
-                resp = await client.get("https://price.enuri.com/search", params={"keyword": query}, headers=_HEADERS)
+                resp = await client.get("https://price.enuri.com/search", params=params, headers=_HEADERS)
             _check_page(resp)
         except EnuriUnavailable as e:
             _mark_blocked(str(e))
             raise
-        items = await asyncio.to_thread(parse_search_html, resp.text)
+        items, total_pages = await asyncio.to_thread(parse_search_page, resp.text)
         del resp
 
-    if not items:
+    if items:   # 빈 결과는 저장하지 않는다 (한 번 잘못 0개가 나오면 30분 동안 0개만 보이던 다나와 때 문제)
+        if len(_CACHE) >= _CACHE_MAX:
+            del _CACHE[min(_CACHE, key=lambda k: _CACHE[k][0])]
+        _CACHE[(query, page)] = (time.time(), items, total_pages)
+    return items, total_pages
+
+
+def loaded_pages(query: str) -> tuple[int, int]:
+    """(1페이지부터 이어서 받아 둔 페이지 수, 받을 수 있는 마지막 페이지 = min(에누리 전체, MAX_PAGES))"""
+    query = (query or "").strip()
+    n, last = 0, 0
+    while n < MAX_PAGES:
+        c = _cached(query, n + 1)
+        if not c:
+            break
+        n += 1
+        last = min(c[2], MAX_PAGES)
+    return n, last
+
+
+def can_fetch_more() -> bool:
+    """다음 페이지를 더 받을 수 있는 상태인지 (차단 중이거나 오늘 상한을 넘었으면 False)."""
+    if enuri_blocked():
+        return False
+    return not (_daily["day"] == _today() and _daily["count"] >= DAILY_LIMIT)
+
+
+async def fetch_next_page(query: str, background: bool = False) -> list[dict] | None:
+    """받아 둔 다음 페이지를 하나 더 받는다. 더 받을 게 없거나 막혔거나 하루 상한이면 None."""
+    query = (query or "").strip()
+    n, last = loaded_pages(query)
+    if n == 0 or n >= last:
+        return None
+    try:
+        items, _ = await _fetch_page(query, n + 1, background)
+    except Exception as e:
+        print(f"[enuri] '{query}' {n + 1}페이지 못 받음: {type(e).__name__} {e}")
+        return None
+    return items or None
+
+
+async def enuri_search_items(query: str, background: bool = False, pages: int | None = None) -> list[dict]:
+    """에누리 검색 결과 (1페이지부터 pages페이지까지 · 같은 상품은 한 번만). 1페이지가 막히면 EnuriUnavailable.
+    pages를 안 주면 사용자 요청은 1페이지 · 뒤에서 도는 작업은 BACKGROUND_PAGES."""
+    query = (query or "").strip()
+    pages = pages or (BACKGROUND_PAGES if background else 1)
+    # 이미 받아 둔 페이지(누가 목록을 넘겨 받아 둔 것)는 요청 없이 같이 돌려준다
+    pages = min(max(pages, loaded_pages(query)[0]), MAX_PAGES)
+    items: list[dict] = []
+    seen: set[str] = set()
+    for page in range(1, pages + 1):
+        try:
+            got, total_pages = await _fetch_page(query, page, background)
+        except Exception as e:
+            if page == 1:
+                raise
+            print(f"[enuri] '{query}' {page}페이지 못 받음: {type(e).__name__} {e}")
+            break
+        for it in got:
+            if it["id"] not in seen:
+                seen.add(it["id"])
+                items.append(it)
+        if not got or page >= total_pages:
+            break
+    if items:
+        print(f"[enuri] '{query}' 다나와 대신 에누리에서 {len(items)}개")
+    else:
         print(f"[enuri] '{query}' 검색 결과 0개 (캐시하지 않음)")
-        return items
-    if len(_CACHE) >= _CACHE_MAX:
-        del _CACHE[min(_CACHE, key=lambda k: _CACHE[k][0])]
-    _CACHE[query] = (time.time(), items)
-    print(f"[enuri] '{query}' 다나와 대신 에누리에서 {len(items)}개")
     return items
 
 
@@ -218,6 +327,7 @@ async def get_enuri_live_price(pid: str) -> int | None:
         return cached[1]
     try:
         async with _SEM:
+            _count_request(1)
             await _pace()
             async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
                 resp = await client.get(f"https://price.enuri.com/catalog/{cid}", headers=_HEADERS)
