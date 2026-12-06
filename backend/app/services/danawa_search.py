@@ -442,8 +442,10 @@ async def _fetch_items_or_stored(query: str) -> tuple[list[dict], float | None]:
             return listed, None
         # 다나와가 막히면 에누리 가격비교에서 실시간으로 (2026-12 다나와 403 차단)
         from app.services.enuri_search import enuri_search_items
+        enuri_answered = False   # 에누리가 정상으로 답했는지 (막힘과 "결과 0개"를 구분한다)
         try:
             enuri_items = await enuri_search_items(query, background=background_fetch.get())
+            enuri_answered = True
         except Exception as ee:
             from app.services.enuri_search import enuri_blocked
             if not enuri_blocked():
@@ -462,6 +464,10 @@ async def _fetch_items_or_stored(query: str) -> tuple[list[dict], float | None]:
             if marks is not None:
                 marks.append(query)
             return items, saved_at
+        if enuri_answered:
+            # 에누리는 정상인데 그 상품이 없는 것 (예: 에누리에 없는 모델명) → 연결 오류(503)가 아니라 빈 결과.
+            # 503을 주면 앱이 오류 화면에서 멈춰서 모델명 뒷자리를 줄여 다시 찾기 · 검색어 제안이 안 됐다.
+            return [], None
         raise
 
 

@@ -247,3 +247,32 @@ def test_하루_상한을_넘으면_다음_페이지는_받지_않는다(monkeyp
     res = run(d.danawa_search_products("냉장고", page=4, display=15, category="냉장고"))
     assert FakeClient.pages_asked == [1]   # 새 검색 1페이지는 허용 · 2페이지부터 막음
     assert res["items"] == [] and res["total"] == 40
+
+
+def test_에누리에_없는_모델이면_503이_아니라_빈_결과(monkeypatch):
+    empty_page = "<html>" + "a" * 30000 + "</html>"   # 에누리 "검색결과가 없습니다" 페이지 (상품 데이터 없음)
+    setup(monkeypatch, {"search.danawa.com": (403, ""), "prod.danawa.com": (403, ""),
+                        "price.enuri.com": (200, empty_page)})
+    res = run(d.danawa_search_products("FQ18D7DWAN"))
+    assert res["items"] == [] and res["total"] == 0
+    assert "stale" not in res
+
+
+def test_에누리에_없어도_저장된_정보가_있으면_그걸로(monkeypatch):
+    empty_page = "<html>" + "a" * 30000 + "</html>"
+    setup(monkeypatch, {"search.danawa.com": (403, ""), "prod.danawa.com": (403, ""),
+                        "price.enuri.com": (200, empty_page)})
+
+    async def stored(query):
+        return [{"id": "123", "title": "삼성전자 비스포크 FQ18D7DWAN", "brand": "삼성전자", "price": 1500000, "image": "",
+                 "link": "", "mallName": "다나와 최저가비교", "reviewCount": 0, "reviewScore": 0.0}], 1764900000.0
+    monkeypatch.setattr(store, "load_fallback", stored)
+    res = run(d.danawa_search_products("FQ18D7DWAN"))
+    assert len(res["items"]) == 1 and res["stale"] is True
+
+
+def test_에누리까지_막히고_저장된_것도_없으면_그대로_503용_에러(monkeypatch):
+    import pytest
+    setup(monkeypatch, {"search.danawa.com": (403, ""), "prod.danawa.com": (403, ""), "price.enuri.com": (403, "")})
+    with pytest.raises(d.DanawaUnavailable):
+        run(d.danawa_search_products("FQ18D7DWAN"))
