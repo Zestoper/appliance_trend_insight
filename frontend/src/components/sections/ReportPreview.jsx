@@ -6,7 +6,7 @@ import { API_BASE } from '../../config'
 import { ArrowRight, Check, Star, TriangleAlert } from 'lucide-react'
 
 const DEMO_QUERY = '비스포크 냉장고 RF85C9141AP'
-const CACHE_KEY  = 'rp_preview_v1'
+const CACHE_KEY  = 'rp_preview_v2'
 const CACHE_TTL  = 12 * 60 * 60 * 1000 // 12시간
 
 function useCounter(target, duration = 1800, start = false) {
@@ -40,6 +40,8 @@ async function fetchPreviewData() {
   const analysis = ai?.analysis ?? null
 
   return {
+    // 상품이나 AI 분석을 못 받아 아래 예시 값으로 채웠으면 화면에 '예시'라고 밝힌다 (실제 데이터처럼 보이지 않게)
+    isDemo:      !product || !analysis,
     title:       product?.title       ?? DEMO_QUERY,
     brand:       product?.brand       ?? 'Samsung · 비스포크 라인업',
     price:       product?.price > 0   ? `${product.price.toLocaleString()}원` : '1,897,000원',
@@ -98,7 +100,7 @@ export default function ReportPreview() {
     </section>
   )
 
-  const { title, brand, price, reviewCount, interest, pros, cons, recall, suitableFor, caution } = data
+  const { isDemo, title, brand, price, reviewCount, interest, pros, cons, recall, suitableFor, caution } = data
 
   return (
     <section className={styles.section}>
@@ -117,7 +119,7 @@ export default function ReportPreview() {
           ref={leftCard.ref}
           className={`${styles.productCard} ${anim.hiddenLeft} ${leftCard.inView ? anim.visibleLeft : ''}`}
         >
-          <span className={styles.productBadge}><Check size="1em" /> 분석 완료</span>
+          <span className={styles.productBadge}>{isDemo ? '예시 화면' : <><Check size="1em" /> 분석 완료</>}</span>
           <p className={styles.productName}>{title}</p>
           <p className={styles.productBrand}>{brand}</p>
           <p className={styles.productPrice}>{price}</p>
@@ -181,13 +183,15 @@ export default function ReportPreview() {
             </div>
           </div>
 
-          <button className={styles.buyBtn}>네이버 쇼핑에서 구매하기 <ArrowRight size="1em" /></button>
+          <button className={styles.buyBtn}>최저가 보러 가기 <ArrowRight size="1em" /></button>
 
         </div>
       </div>
 
       <p className={styles.aiNote}>
-        실제 쇼핑 데이터 · 검색 트렌드 · 리뷰를 통합 분석한 결과입니다
+        {isDemo
+          ? '실시간 데이터를 불러오지 못해 예시 값으로 보여 드려요'
+          : '실제 가격 데이터 · 검색 트렌드 · 후기를 통합 분석한 결과입니다'}
       </p>
 
     </section>

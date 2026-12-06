@@ -11,9 +11,9 @@ const SOURCES = [
     color: 'var(--verdict-best)',
     icon: Package,
     use: '가격 · 스펙 기준 데이터',
-    source: 'Naver Shopping',
+    source: '다나와 · 에누리',
     title: '제품 정보 수집',
-    items: ['제품명 · 브랜드', '현재 가격', '평점 · 리뷰 수', '카테고리', '구매 URL'],
+    items: ['제품명 · 브랜드', '현재 최저가', '평점 · 리뷰 수', '카테고리', '구매 링크'],
   },
   {
     color: 'var(--brand)',
@@ -21,15 +21,15 @@ const SOURCES = [
     use: '수요 흐름 판단',
     source: 'Naver DataLab',
     title: '현재 관심도 분석',
-    items: ['검색량 추이', '최근 증가율', '연령별 · 성별 관심도', '연관 검색어', '현재 인기 지수'],
+    items: ['검색량 추이', '최근 증가율', '현재 인기 지수'],
   },
   {
     color: 'var(--warn)',
     icon: ThumbsUp,
     use: '실사용 만족도 판단',
-    source: 'Coupang Review',
+    source: 'YouTube · 뽐뿌',
     title: '실사용자 분석',
-    items: ['감성 분석', '장점 · 단점 추출', '결함 분석', '광고성 리뷰 제거', '소비자 만족도'],
+    items: ['리뷰 영상 · 사용 후기', '장점 · 단점 추출', '추천 대상', '주의할 점'],
   },
   {
     color: 'var(--brand)',
@@ -57,7 +57,7 @@ export default function DataSources() {
         <p className={styles.eyebrow}>Data Sources</p>
         <h2 className={styles.title}>4가지 소스로 입체 분석합니다</h2>
         <p className={styles.desc}>
-          쇼핑 데이터, 검색 트렌드, 실구매 리뷰, 뉴스를 통합해
+          가격 데이터, 검색 트렌드, 실사용 후기, 뉴스를 통합해
           단 하나의 분석 리포트로 만들어냅니다.
         </p>
       </div>
