@@ -435,7 +435,8 @@ async def _fetch_items_or_stored(query: str) -> tuple[list[dict], float | None]:
         try:
             listed = await fetch_category_list(query)
         except Exception as le:
-            print(f"[danawa] '{query}' 목록 페이지도 실패: {type(le).__name__}")
+            if not danawa_blocked("list"):   # 차단 스위치로 건너뛴 거면 처음 막힐 때 이미 남겼다 (요청마다 같은 줄이 쌓이던 문제)
+                print(f"[danawa] '{query}' 목록 페이지도 실패: {type(le).__name__}")
             listed = None
         if listed:
             return listed, None
@@ -444,7 +445,9 @@ async def _fetch_items_or_stored(query: str) -> tuple[list[dict], float | None]:
         try:
             enuri_items = await enuri_search_items(query, background=background_fetch.get())
         except Exception as ee:
-            print(f"[danawa] '{query}' 에누리도 실패: {type(ee).__name__} {ee}")
+            from app.services.enuri_search import enuri_blocked
+            if not enuri_blocked():
+                print(f"[danawa] '{query}' 에누리도 실패: {type(ee).__name__} {ee}")
             enuri_items = []
         if enuri_items:
             from app.services.search_store import save_items_background

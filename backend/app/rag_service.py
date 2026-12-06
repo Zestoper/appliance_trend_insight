@@ -231,7 +231,8 @@ class RAGService:
             try:
                 vecs = await embed(p, texts)
             except Exception as e:
-                print(f"[RAG] {p.name} 임베딩 실패 — 나중에 다시 채웁니다: {e}")
+                if not isinstance(e, EmbeddingUnavailable):   # 키 없음 · 쉬는 중은 매번 남기지 않는다
+                    print(f"[RAG] {p.name} 임베딩 실패 — 나중에 다시 채웁니다: {e}")
                 continue
             for doc_id, v in zip(ids, vecs):
                 try:
@@ -314,7 +315,8 @@ class RAGService:
                 try:
                     vec = (await embed(p, [query_text], task="RETRIEVAL_QUERY"))[0]
                 except Exception as e:
-                    print(f"[RAG] {p.name} 검색 불가 → 다음 단계: {e}")
+                    if not isinstance(e, EmbeddingUnavailable):
+                        print(f"[RAG] {p.name} 검색 불가 → 다음 단계: {e}")
                     continue
                 cond_sql = " AND ".join(conds + [f"{p.column} IS NOT NULL"])
                 rows = await fetchall(
