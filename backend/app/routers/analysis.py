@@ -172,7 +172,10 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
         search_date = start_date.strftime("%Y-%m-%d")
 
         # 검색 결과 중 이미 이력이 있는 제품을 우선 선택 — 날마다 top 제품이 바뀌는 문제 방지
-        valid_ids = [str(it["id"]) for it in valid if it["id"]]
+        # 에누리 상품은 같은 모델의 다나와 기록 번호로 확인한다 (services/product_keys.py)
+        from app.services.product_keys import history_key as _hk
+        key_of = {str(it["id"]): await _hk(it) for it in valid if it["id"]}
+        valid_ids = sorted(set(key_of.values()))
         existing_keys: set[str] = set()
         if valid_ids:
             placeholders = ",".join(["%s"] * len(valid_ids))
@@ -181,10 +184,13 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
                 f"WHERE product_key IN ({placeholders}) AND snapshot_date >= %s",
                 (*valid_ids, search_date),
             )
-            existing_keys = {r["product_key"] for r in existing_rows}
+            _has_history = {r["product_key"] for r in existing_rows}
+            existing_keys = {pid for pid, k in key_of.items() if k in _has_history}   # _pick_tracked는 상품 번호로 비교한다
 
         top = _pick_tracked(valid, product_id, price, existing_keys)
-        product_key  = str(top["id"]) if top["id"] else category.strip().lower()
+        # 에누리 상품이면 모델명이 같은 다나와 제품 기록에 이어서 쌓는다 (services/product_keys.py)
+        from app.services.product_keys import history_key, is_trackable_key
+        product_key  = (await history_key(top)) if top["id"] else category.strip().lower()
         product_name = top["title"]
         cur_price    = top["price"]
         tracked_product = {
@@ -211,7 +217,7 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
             await upsert_price(product_key, product_name, cur_price, today_str, cur_slot)
         except Exception as e:
             logger.warning("가격 upsert 실패 [%s]: %s", product_key, e)
-        if product_key.isdigit():   # 다나와 제품번호만 매일 가격 수집 대상으로 기록
+        if is_trackable_key(product_key):   # 다나와 · 에누리 제품번호만 매일 가격 수집 대상으로 기록 (품목 평균 줄은 아님)
             try:
                 from app.services.tracking import touch_product
                 await touch_product(product_key, product_name)

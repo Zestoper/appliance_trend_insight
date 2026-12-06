@@ -350,7 +350,12 @@ async def _collect_daily_prices():
                     break
                 if it not in newest:
                     newest.append(it)
-            picks = {str(it["id"]): it for it in valid_items[:5] + newest if it.get("id") and it["price"] > 0}
+            # 에누리 상품은 모델명이 같은 다나와 제품 기록에 이어서 쌓는다 (services/product_keys.py)
+            from app.services.product_keys import history_key
+            picks = {}
+            for it in valid_items[:5] + newest:
+                if it.get("id") and it["price"] > 0:
+                    picks[await history_key(it)] = it
             for pid, it in picks.items():
                 try:
                     await upsert_price(pid, it["title"], it["price"], today_str, slot)
@@ -361,7 +366,7 @@ async def _collect_daily_prices():
                 from app.services.tracking import touch_product
                 for it in newest:
                     try:
-                        await touch_product(str(it["id"]), it["title"])
+                        await touch_product(await history_key(it), it["title"])
                     except Exception:
                         pass
                 print(f"[snapshot]   {cat} 최신 제품: " + ", ".join(f"{it['title'][:18]}({it['release']})" for it in newest))
@@ -393,7 +398,13 @@ async def _collect_daily_prices():
         pname = row["product_name"] or ""
         try:
             res = await search_products(query=pname, page=1, display=20, sort="sim")
-            match = next((it for it in res.get("items", []) if str(it["id"]) == pid), None)
+            items = res.get("items", [])
+            match = next((it for it in items if str(it["id"]) == pid), None)
+            if not match:
+                # 다나와가 막혀 에누리 결과가 오면 번호가 달라 못 찾는다 → 모델명이 같은 상품으로 (기록은 원래 번호로 이어서)
+                from app.services.product_keys import model_of, same_model
+                model = model_of(pname)
+                match = next((it for it in items if same_model(it["title"], model)), None)
             if match and match["price"] > 0:
                 await upsert_price(pid, pname, match["price"], today_str, slot)
                 print(f"[snapshot]   제품 {pid} ({pname[:20]}): {match['price']:,}원")
