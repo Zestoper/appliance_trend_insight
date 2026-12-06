@@ -35,6 +35,7 @@ _CACHE_TTL = 1800   # 30분
 _CACHE_MAX = 600
 
 _daily = {"day": "", "count": 0}
+_fetched = {"pages": 0}   # 에누리에서 실제로 받아 온 페이지 수 (캐시에서 꺼낸 건 빼고) — 로그를 받아 왔을 때만 남기려고
 
 # 에누리 페이지도 1.7MB라 사용자 요청 · 뒤에서 도는 작업 각각 한 번에 하나만 받는다 (메모리 · 상대 서버 부담)
 _SEM = asyncio.Semaphore(1)
@@ -82,8 +83,9 @@ def enuri_blocked() -> bool:
 
 def _mark_blocked(reason: str) -> None:
     global _blocked_at
+    if not enuri_blocked():   # 이미 쉬는 중이면 다시 남기지 않는다
+        print(f"[enuri] 10분 동안 쉼: {reason}")
     _blocked_at = time.time()
-    print(f"[enuri] 10분 동안 쉼: {reason}")
 
 
 async def _pace() -> None:
@@ -240,6 +242,7 @@ async def _fetch_page(query: str, page: int, background: bool) -> tuple[list[dic
             raise
         items, total_pages = await asyncio.to_thread(parse_search_page, resp.text)
         del resp
+        _fetched["pages"] += 1
 
     if items:   # 빈 결과는 저장하지 않는다 (한 번 잘못 0개가 나오면 30분 동안 0개만 보이던 다나와 때 문제)
         if len(_CACHE) >= _CACHE_MAX:
@@ -279,6 +282,8 @@ async def fetch_next_page(query: str, background: bool = False) -> list[dict] | 
     except Exception as e:
         print(f"[enuri] '{query}' {n + 1}페이지 못 받음: {type(e).__name__} {e}")
         return None
+    if items:
+        print(f"[enuri] '{query}' {n + 1}페이지 이어 받음 ({len(items)}개)")
     return items or None
 
 
@@ -291,6 +296,7 @@ async def enuri_search_items(query: str, background: bool = False, pages: int | 
     pages = min(max(pages, loaded_pages(query)[0]), MAX_PAGES)
     items: list[dict] = []
     seen: set[str] = set()
+    fetched_before = _fetched["pages"]
     for page in range(1, pages + 1):
         try:
             got, total_pages = await _fetch_page(query, page, background)
@@ -305,10 +311,12 @@ async def enuri_search_items(query: str, background: bool = False, pages: int | 
                 items.append(it)
         if not got or page >= total_pages:
             break
-    if items:
-        print(f"[enuri] '{query}' 다나와 대신 에누리에서 {len(items)}개")
-    else:
-        print(f"[enuri] '{query}' 검색 결과 0개 (캐시하지 않음)")
+    new_pages = _fetched["pages"] - fetched_before
+    if new_pages:   # 캐시에서만 꺼냈으면 남기지 않는다
+        if items:
+            print(f"[enuri] '{query}' 다나와 대신 에누리에서 {len(items)}개 (새로 받은 페이지 {new_pages})")
+        else:
+            print(f"[enuri] '{query}' 검색 결과 0개 (캐시하지 않음)")
     return items
 
 

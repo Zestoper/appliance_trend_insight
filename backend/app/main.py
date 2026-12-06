@@ -1,6 +1,8 @@
 import asyncio
+import logging
 import os
 import sys
+import time
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -86,10 +88,16 @@ async def lifespan(app: FastAPI):
         print("[snapshot] disabled by ENABLE_PRICE_SNAPSHOT")
 
     async def _mem_log_loop():
+        # 30초마다 찍으면 하루 2,880줄이 쌓여 다른 로그가 묻혔다 → 20MB 넘게 변했을 때나 10분마다만
         from app.utils.memory import rss_mb
+        last_mb, last_at = -100, 0.0
         while True:
             await asyncio.sleep(30)
-            print(f"[mem] {rss_mb()}MB")
+            mb = rss_mb()
+            now = time.monotonic()
+            if abs(mb - last_mb) >= 20 or now - last_at >= 600:
+                print(f"[mem] {mb}MB")
+                last_mb, last_at = mb, now
     mem_task = asyncio.create_task(_mem_log_loop())
 
     # 트렌드: DB에 저장된 결과를 메모리로 올려서 재시작 직후 첫 요청도 바로 응답
@@ -119,6 +127,21 @@ _HEAVY_PATHS = ("/api/b2b/search-analysis", "/api/trend", "/api/report", "/api/a
 # 무거운 API(외부 페이지 여러 개 수집 + 파싱 + LLM)는 동시에 2개까지만 처리하고 나머지는 줄을 세운다.
 # 여러 개가 한꺼번에 돌면 각자 수십 MB씩 써서 512MB를 넘을 수 있다.
 _HEAVY_SEM = asyncio.Semaphore(2)
+_MEM_LOG_MB = 200
+
+
+class _QuietAccessLog(logging.Filter):
+    """GitHub Actions가 서버를 깨우려고 5분마다 부르는 GET / 와 CORS 사전 요청(OPTIONS)은 접근 로그에서 뺀다."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args if isinstance(record.args, tuple) else ()
+        if len(args) >= 3:
+            method, path = args[1], str(args[2])
+            if method == "OPTIONS" or (method in ("GET", "HEAD") and path == "/"):
+                return False
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_QuietAccessLog())
 
 
 @app.middleware("http")
@@ -132,7 +155,8 @@ async def _memory_guard(request, call_next):
         response = await call_next(request)
         before = rss_mb()
         after = trim()
-    print(f"[mem] {path} 끝 {before}MB → 정리 후 {after}MB")
+    if before >= _MEM_LOG_MB:   # 평소(100MB 안팎)에는 남기지 않고 메모리가 많이 찼을 때만
+        print(f"[mem] {path} 끝 {before}MB → 정리 후 {after}MB")
     return response
 
 app.add_middleware(
