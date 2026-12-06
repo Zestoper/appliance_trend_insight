@@ -75,6 +75,13 @@ def setup(monkeypatch, pages, search_down=True):
         return None
     monkeypatch.setattr(store, "load_fallback", no_stored)
 
+    # 이 파일은 다나와 품목 목록 페이지만 본다 — 그다음 단계인 에누리는 막혀 있다고 둔다 (test_enuri_fallback.py 참고)
+    import app.services.enuri_search as enuri
+
+    async def enuri_down(query, background=False):
+        raise enuri.EnuriUnavailable("테스트: 에누리 막힘")
+    monkeypatch.setattr(enuri, "enuri_search_items", enuri_down)
+
 
 def test_목록_페이지_상품을_검색결과와_같은_모양으로():
     html = list_html([product(1, "LG전자 디오스 T876MEE1H1", 2177430, FRIDGE),
