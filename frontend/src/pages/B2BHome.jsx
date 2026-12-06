@@ -9,10 +9,10 @@ import { useInView } from '../hooks/useInView'
 import { ArrowRight, Bell, Building2, ChartBar, CircleCheck, Hourglass, Lock, ShieldCheck, TrendingUp } from 'lucide-react'
 
 const TYPING_PHRASES = [
-  'AI가 에어컨 매입 전략 수립 중',
-  '냉장고 수요 예측 모델 실행 중',
-  '로봇청소기 재고 최적 시점 분석 중',
-  '가전 카테고리 의사결정 인사이트 도출 중',
+  '에어컨 검색 관심도 분석 중',
+  '냉장고 경쟁 제품 비교 중',
+  '로봇청소기 실사용 후기 정리 중',
+  '가전 카테고리 시장 데이터 수집 중',
 ]
 
 function useTypingEffect(phrases) {
@@ -81,20 +81,20 @@ const FEATURES = [
   {
     icon: <ChartBar size={22} strokeWidth={1.8} />,
     title: '제품 검색 기반 시장 분석',
-    desc: '제품명을 검색해 상품 하나를 고르면 검색량 예측·가격 적정성·경쟁 제품 비교까지 한 번에 분석',
+    desc: '제품명을 검색해 상품 하나를 고르면 제품 정보·비슷한 제품·경쟁 제품 장단점·검색량 추이·실사용 후기를 한 번에 보여줍니다',
     path: '/b2b/analysis',
     cta: '분석 시작',
     color: 'var(--brand)',
-    tags: ['검색량 예측', '가격 적정성', '경쟁 제품 비교'],
+    tags: ['경쟁 제품 비교', '검색량 추이', '실사용 후기'],
   },
 ]
 
 const WHY = [
   {
     icon: TrendingUp,
-    title: '근거 있는 수요 예측',
-    desc: 'Holt-Winters 시계열 모델로 연간 계절성까지 반영하고 신뢰구간과 함께 예측을 보여줍니다',
-    tag: 'Holt-Winters · 신뢰구간',
+    title: '실제 데이터만 보여줍니다',
+    desc: '예측값을 지어내지 않고 네이버 데이터랩 검색량과 다나와·에누리 가격처럼 실제로 수집한 데이터만 보여줍니다',
+    tag: '데이터랩 · 실시간 가격',
     color: 'var(--brand)',
   },
   {
@@ -122,9 +122,9 @@ const WHY = [
 
 const STATS = [
   { value: '4개', label: '통합 데이터 소스' },
-  { value: '10개', label: '가전 카테고리' },
+  { value: '20개+', label: '가전 카테고리' },
   { value: '실시간', label: '데이터 업데이트' },
-  { value: 'AI', label: 'Groq 분석 엔진' },
+  { value: 'AI', label: 'Groq · Cerebras 분석 엔진' },
 ]
 
 function AccessGate({ user, navigate }) {
@@ -190,7 +190,7 @@ const STEPS = [
       </svg>
     ),
     title: '데이터 수집',
-    desc: '네이버 쇼핑·뉴스·DataLab 등 4가지 소스에서 가전 시장 데이터를 실시간으로 수집합니다',
+    desc: '다나와·에누리 가격과 뉴스·DataLab·유튜브 등에서 가전 시장 데이터를 실시간으로 수집합니다',
     color: 'var(--brand)',
   },
   {
@@ -216,8 +216,8 @@ const STEPS = [
         <line x1="2" y1="20" x2="22" y2="20" />
       </svg>
     ),
-    title: '의사결정 지원',
-    desc: '"매입 확대·재고 전략·판매 타이밍" — AI가 직접 결론을 내려 유통 의사결정을 돕습니다',
+    title: '판단 근거 정리',
+    desc: '경쟁 제품 장단점·검색량 추이·실사용 후기를 한 화면에 모아 매입·판매 판단의 근거로 쓸 수 있게 정리합니다',
     color: 'var(--verdict-good)',
   },
 ]

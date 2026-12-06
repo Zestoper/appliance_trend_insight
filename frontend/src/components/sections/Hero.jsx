@@ -4,7 +4,7 @@ import styles from '../../styles/Hero.module.css'
 // 타이핑 애니메이션에서 순환할 문장 목록
 const TYPING_PHRASES = [
   '냉장고 시장 분석 중',
-  '에어컨 트렌드 예측 중',
+  '에어컨 검색 트렌드 분석 중',
   '로봇청소기 리뷰 분석 중',
   '스타일러 소비자 반응 확인 중',
 ]
