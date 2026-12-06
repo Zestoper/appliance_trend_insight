@@ -549,7 +549,7 @@ export default function ProductReport() {
   const effectivePrice  = bestPrice?.price ?? product.price
   const effectiveLink   = bestPrice?.link  ?? product.link
   const effectiveSource = bestPrice?.source
-    ?? (product.mallName === '다나와 최저가비교' ? '다나와' : '네이버')
+    ?? (product.mallName === '다나와 최저가비교' ? '다나와' : product.mallName === '에누리 최저가비교' ? '에누리' : '네이버')
   const currentTrend   = trendData.length > 0
     ? Math.round(trendData[trendData.length - 1].ratio)
     : null

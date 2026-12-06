@@ -119,14 +119,21 @@ _MODEL_RE = re.compile(r"[A-Z]{1,5}\d{1,4}[A-Z0-9]{2,12}")
 
 def _price_item(key: str, name: str, price: int) -> dict:
     is_pcode = key.isdigit()
+    is_enuri = key.startswith("enuri:") and key[6:].isdigit()   # 다나와가 막혔을 때 에누리에서 받은 상품
+    if is_pcode:
+        link = f"https://prod.danawa.com/info/?pcode={key}"
+    elif is_enuri:
+        link = f"https://price.enuri.com/catalog/{key[6:]}"
+    else:
+        link = ""
     return {
-        "id":          key if is_pcode else "",
+        "id":          key if (is_pcode or is_enuri) else "",
         "title":       name,
         "brand":       name.split()[0] if name.split() else "",
         "price":       int(price),
         "image":       "",   # 다나와 사진 주소가 img.danuri.io/…/해시값.jpg 라서 상품번호로 만들 수 없다
-        "link":        f"https://prod.danawa.com/info/?pcode={key}" if is_pcode else "",
-        "mallName":    "다나와 최저가비교",
+        "link":        link,
+        "mallName":    "에누리 최저가비교" if is_enuri else "다나와 최저가비교",
         "reviewCount": 0,
         "reviewScore": 0.0,
     }

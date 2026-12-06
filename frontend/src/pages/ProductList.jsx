@@ -165,7 +165,7 @@ export default function ProductList() {
 
         {!loading && staleAt && (
           <div className={styles.staleNotice}>
-            다나와에서 실시간 가격을 받아오지 못해 {new Date(staleAt).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준 저장된 정보를 보여 드려요. 지금 가격과 다를 수 있어요.
+            다나와 · 에누리에서 실시간 가격을 받아오지 못해 {new Date(staleAt).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준 저장된 정보를 보여 드려요. 지금 가격과 다를 수 있어요.
           </div>
         )}
 

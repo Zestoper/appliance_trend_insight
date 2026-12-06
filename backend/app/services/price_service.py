@@ -19,7 +19,9 @@ async def _danawa_search_pcode(query: str) -> str | None:
     # 2026-10 다나와 개편: dsearch.php는 새 주소(/?query=)로 307 리디렉트된다
     url = "https://search.danawa.com/"
     params = {"query": query, "tab": "goods"}
-    from app.services.danawa_search import _FETCH_SEM, _extract_products_json
+    from app.services.danawa_search import _FETCH_SEM, _extract_products_json, danawa_blocked
+    if danawa_blocked("search"):   # 다나와 검색이 막혀 있으면 두드리지 않는다 (차단 스위치 · danawa_search 참고)
+        return None
     try:
         # 다나와 검색 페이지(2~3MB)는 동시에 2개까지만 받아 파싱한다 (메모리 초과 방지 — danawa_search 참고)
         async with _FETCH_SEM:

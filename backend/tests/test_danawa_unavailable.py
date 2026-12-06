@@ -59,7 +59,7 @@ def test_빈_결과는_캐시하지_않음(monkeypatch):
     assert "없는상품" not in d._CACHE
 
 
-def test_점검이면_라우터가_503과_점검_문구(monkeypatch):
+def test_점검이면_라우터가_503과_연결_안내_문구(monkeypatch):
     async def down(**kw):
         raise d.DanawaUnavailable("점검")
 
@@ -67,7 +67,7 @@ def test_점검이면_라우터가_503과_점검_문구(monkeypatch):
     monkeypatch.setattr(n, "danawa_search_products", down)
     with pytest.raises(HTTPException) as e:
         asyncio.run(n.search_products(query="냉장고", page=1, display=15, sort="sim", category="냉장고"))
-    assert e.value.status_code == 503 and "점검" in e.value.detail
+    assert e.value.status_code == 503 and "연결되지 않아요" in e.value.detail
 
 
 # ── 다나와가 안 되면 DB에 저장해 둔 결과로 대신 보여 주기 ──

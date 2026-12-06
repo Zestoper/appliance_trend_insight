@@ -151,7 +151,7 @@ async def search_products(
             )
         except DanawaUnavailable as e:
             print(f"[search] 다나와 점검 · 차단 '{query}': {e}")
-            raise HTTPException(status_code=503, detail="상품 정보를 가져오는 다나와에 지금 연결되지 않아요. 잠시 후 다시 시도해 주세요.")
+            raise HTTPException(status_code=503, detail="상품 정보를 가져오는 다나와 · 에누리에 지금 연결되지 않아요. 잠시 후 다시 시도해 주세요.")
         except Exception as e:
             print(f"[search] 다나와 검색 실패 '{query}': {type(e).__name__}: {e}")
             raise HTTPException(status_code=503, detail="상품 검색이 잠시 느려요. 잠시 후 다시 시도해 주세요.")
@@ -221,7 +221,8 @@ async def get_best_price(query: str = Query(..., min_length=1), category: str = 
 
     danawa = await danawa_search_products(query=query, page=1, display=20, sort="asc", category=category)
     best = next((it for it in danawa["items"] if _real_product(it)), None)
-    source = "다나와"
+    # 다나와가 막히면 에누리 결과가 온다 — 출처를 그대로 밝힌다
+    source = "에누리" if best and best.get("mallName") == "에누리 최저가비교" else "다나와"
 
     if best:
         # 검색결과 페이지에 박힌 가격(schema.org lowPrice)은 다나와 자체 캐시 갱신 주기

@@ -59,6 +59,35 @@ def _check_search_page(resp) -> None:
         )
 
 
+# ── 차단 스위치 ─────────────────────────────────────────────────────
+# 2026-12 다나와가 서버 요청을 403으로 막기 시작했다. 요청마다 다나와를 먼저 두드리고 실패를 기다리면
+# (403 → 1초 쉬고 재시도 → 품목 목록 칸마다 또 시도) 에누리로 넘어가기 전에 검색마다 1.5~3초씩 손해를 봤다.
+# 그래서 한 번 막히면 10분 동안은 그 경로를 건너뛰고 바로 다음 소스로 간다. 10분 뒤 첫 요청이 다시 확인한다.
+# 검색 · 품목 목록 · 상품 상세는 따로 막히고 풀린 적이 있어서(2026-11-28 공지) 경로별로 따로 둔다.
+_BLOCK_TTL = 600
+_BLOCK_STATUSES = (403, 418, 429)
+_blocked: dict[str, float] = {}
+
+
+def danawa_blocked(route: str) -> bool:
+    """route: "search" · "list" · "info" """
+    at = _blocked.get(route)
+    return bool(at) and time.time() - at < _BLOCK_TTL
+
+
+def _mark_blocked(route: str, reason: str) -> None:
+    if not danawa_blocked(route):
+        print(f"[danawa] {route} 10분 동안 건너뜀: {reason}")
+    _blocked[route] = time.time()
+
+
+def _raise_if_blocked_status(resp, route: str) -> None:
+    """403 같은 차단 응답이면 스위치를 켜고 DanawaUnavailable (1초 뒤 재시도해도 같은 결과라 바로 다음 소스로)."""
+    if resp.status_code in _BLOCK_STATUSES:
+        _mark_blocked(route, f"HTTP {resp.status_code}")
+        raise DanawaUnavailable(f"다나와 {route} {resp.status_code} 차단")
+
+
 def _parse_item(li) -> dict | None:
     """다나와 검색결과 li.prod_item 하나를 네이버 search_products()와 동일한 item 형태로 변환."""
     name_a = li.select_one(".prod_name a")
@@ -211,6 +240,10 @@ async def _fetch_raw_items(query: str) -> list[dict]:
     cached = _CACHE.get(query)
     if cached and time.time() - cached[0] < _CACHE_TTL:
         return cached[1]
+    if danawa_blocked("search"):
+        if cached:
+            return cached[1]
+        raise DanawaUnavailable("다나와 검색 최근 차단으로 건너뜀")
 
     last_err: Exception | None = None
     for attempt in range(2):
@@ -227,6 +260,7 @@ async def _fetch_raw_items(query: str) -> list[dict]:
                         params={"query": query, "tab": "goods"},
                         headers=_DANAWA_HEADERS,
                     )
+                _raise_if_blocked_status(resp, "search")
                 resp.raise_for_status()
                 _check_search_page(resp)
                 items = await asyncio.to_thread(_parse_html, resp.text)
@@ -245,6 +279,7 @@ async def _fetch_raw_items(query: str) -> list[dict]:
             return items
         except DanawaUnavailable as e:
             print(f"[danawa] {e}")
+            _mark_blocked("search", str(e))
             last_err = e
             break  # 점검 · 차단은 1초 뒤에 다시 해도 똑같다
         except Exception as e:
@@ -349,6 +384,9 @@ async def fetch_category_list(category: str) -> list[dict] | None:
     per_code: list[list[dict]] = []
     last_err: Exception | None = None
     for code in codes:
+        if danawa_blocked("list"):   # 앞 칸에서 403이 났으면 나머지 칸도 막혀 있다
+            last_err = last_err or DanawaUnavailable("다나와 목록 최근 차단으로 건너뜀")
+            break
         failed_at = _LIST_FAILED.get(code)
         if failed_at and time.time() - failed_at < _LIST_FAIL_TTL:
             last_err = last_err or DanawaUnavailable(f"다나와 목록 칸 {code} 최근 실패로 잠시 쉬는 중")
@@ -357,6 +395,7 @@ async def fetch_category_list(category: str) -> list[dict] | None:
             async with (_BG_FETCH_SEM if background_fetch.get() else _FETCH_SEM):
                 async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
                     resp = await client.get("https://prod.danawa.com/list/", params={"cate": code}, headers=_DANAWA_HEADERS)
+                _raise_if_blocked_status(resp, "list")
                 resp.raise_for_status()
                 _check_list_page(resp)
                 per_code.append(await asyncio.to_thread(_parse_list_html, resp.text))
@@ -387,7 +426,7 @@ async def fetch_category_list(category: str) -> list[dict] | None:
 
 
 async def _fetch_items_or_stored(query: str) -> tuple[list[dict], float | None]:
-    """다나와 결과와 None. 다나와가 안 되면 DB에 저장해 둔 결과와 그 저장 시각.
+    """실시간 결과와 None. 순서: 다나와 검색 → 다나와 품목 목록 → 에누리 검색 → DB에 저장해 둔 결과(와 그 저장 시각).
     저장된 것도 없으면 원래 에러를 그대로 올린다 (라우터가 503 안내 문구로 바꾼다)."""
     try:
         return await _fetch_raw_items(query), None
@@ -400,6 +439,17 @@ async def _fetch_items_or_stored(query: str) -> tuple[list[dict], float | None]:
             listed = None
         if listed:
             return listed, None
+        # 다나와가 막히면 에누리 가격비교에서 실시간으로 (2026-12 다나와 403 차단)
+        from app.services.enuri_search import enuri_search_items
+        try:
+            enuri_items = await enuri_search_items(query, background=background_fetch.get())
+        except Exception as ee:
+            print(f"[danawa] '{query}' 에누리도 실패: {type(ee).__name__} {ee}")
+            enuri_items = []
+        if enuri_items:
+            from app.services.search_store import save_items_background
+            save_items_background(query, enuri_items)   # 둘 다 막히는 날을 위해 저장된 정보도 새로 둔다
+            return enuri_items, None
         from app.services.search_store import load_fallback
         stored = await load_fallback(query)
         if stored:
@@ -430,7 +480,8 @@ async def danawa_search_products(
     sort: str = "sim",
     category: str | None = None,
 ) -> dict:
-    """네이버 쇼핑 검색(shop.json)이 막혀 있는 동안 다나와 통합검색을 긁어 동일한 응답 형태로 반환.
+    """네이버 쇼핑 검색(shop.json)이 막혀 있는 동안 다나와 통합검색을 긁어 동일한 응답 형태로 반환
+    (다나와가 막히면 에누리 → 저장된 정보 순서로 대신한다 · _fetch_items_or_stored).
     다나와는 검색 결과를 한 페이지에 최대 40~50개 정도만 내려주므로, 여러 페이지를 합치는 대신
     한 번의 요청 결과 안에서 필터링·정렬·페이지네이션을 전부 처리한다."""
     raw, stored_at = await _fetch_items_or_stored(_danawa_query(query))
@@ -503,6 +554,11 @@ async def get_danawa_live_price(pcode: str) -> int | None:
     읽어온다 — 검색결과 페이지에 있는 값보다 실제 화면에 보이는 최저가에 더 가깝다."""
     if not pcode:
         return None
+    from app.services.enuri_search import is_enuri_id, get_enuri_live_price
+    if is_enuri_id(pcode):
+        return await get_enuri_live_price(pcode)
+    if not str(pcode).isdigit() or danawa_blocked("info"):
+        return None
 
     cached = _LIVE_PRICE_CACHE.get(pcode)
     if cached and time.time() - cached[0] < _LIVE_PRICE_TTL:
@@ -515,6 +571,9 @@ async def get_danawa_live_price(pcode: str) -> int | None:
                 params={"pcode": pcode},
                 headers=_DANAWA_HEADERS,
             )
+        if resp.status_code in _BLOCK_STATUSES:
+            _mark_blocked("info", f"HTTP {resp.status_code}")
+            return None
         m = _LIVE_PRICE_RE.search(resp.text)
         if not m:
             return None
