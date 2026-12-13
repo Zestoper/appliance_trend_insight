@@ -171,7 +171,11 @@
 .alert p { margin: 8px 0 0; font-size: 15px; line-height: 1.6; }
 .alertRow { margin-top: 14px; background: rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.5; }
 .alertRow svg { color: var(--sky); flex: none; }
-.alertRow b { color: #fff; font-weight: 600; }
+.alertRow b { color: #fff; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alertRow > div { min-width: 0; }
+.alertList { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.alertList .alertRow { margin-top: 0; padding: 11px 14px; }
+.alertMeta { display: block; font-size: 13px; color: #BFD3E6; }
 .alertCta { margin-top: 22px; align-self: flex-start; background: #fff !important; color: #1E3A5F !important; font-weight: 700; padding: 11px 18px; border-radius: 9px; font-size: 15px; }
 @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
 

@@ -401,7 +401,7 @@ export function AlertCard({ isLoggedIn, business, name, alerts, summary }) {
       </div>
     )
   }
-  const first = alerts?.[0]
+  const list = (alerts || []).slice(0, 3)   // 메인에는 최근 등록한 알림 3개까지
   const count = summary?.alerts?.count ?? alerts?.length
   const limit = summary?.alerts?.limit
   return (
@@ -411,15 +411,24 @@ export function AlertCard({ isLoggedIn, business, name, alerts, summary }) {
         목표가에 도달하거나 30일 최저가가 갱신되면 바로 알려드려요.
         {count != null && ` 지금 ${count}개 등록됨${limit ? ` · 최대 ${limit}개` : ''}`}
       </p>
-      {first ? (
-        <div className={s.alertRow}>
-          <IconBellRinging size={22} stroke={1.8} />
-          <div>
-            <b>{first.product_name}</b>
-            {first.target_price ? ` · 목표가 ${won(first.target_price)}` : ''}
-            {first.min_price ? <><br />지금 최저가 {won(first.min_price)}
-              {first.target_price && first.min_price > first.target_price ? ` · ${won(first.min_price - first.target_price)} 남음` : ''}</> : null}
-          </div>
+      {list.length > 0 ? (
+        <div className={s.alertList}>
+          {list.map(a => {
+            const reached = a.min_price != null && a.target_price && a.min_price <= a.target_price
+            return (
+              <div key={a.alert_id ?? a.product_name} className={s.alertRow}>
+                {reached ? <IconBellRinging size={20} stroke={1.8} /> : <IconBell size={20} stroke={1.8} />}
+                <div>
+                  <b>{a.product_name}</b>
+                  <span className={s.alertMeta}>
+                    {a.target_price ? `목표가 ${won(a.target_price)}` : ''}
+                    {a.min_price != null ? ` · 지금 ${won(a.min_price)}` : ''}
+                    {reached ? ' · 목표가 도달' : a.min_price != null && a.target_price ? ` · ${won(a.min_price - a.target_price)} 남음` : ''}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
         </div>
       ) : (
         <div className={s.alertRow}><IconBell size={22} stroke={1.8} /><div>아직 등록한 알림이 없어요. 제품 화면에서 종 버튼을 눌러 등록해 보세요.</div></div>
