@@ -125,6 +125,8 @@
 .railBtn:disabled { opacity: .35; cursor: default; }
 .railPlay { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; margin-right: 4px; font-size: 13px; color: var(--g1) !important; border-radius: 8px; }
 .railPlay:hover { background: var(--soft) !important; }
+.tabsWrap { flex-wrap: wrap; overflow: visible; row-gap: 8px; }
+.tabMore { display: inline-flex; align-items: center; gap: 3px; border-style: dashed !important; color: var(--accent-ink) !important; font-weight: 600; }
 .tabNum { margin-left: 5px; font-size: 12px; opacity: .7; }
 .card { display: block; cursor: pointer; }
 .cardImg { height: 180px; border-radius: 14px; background: var(--soft); display: flex; align-items: center; justify-content: center; color: var(--g2); position: relative; overflow: hidden; }
