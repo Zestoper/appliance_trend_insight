@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   IconAirConditioning, IconArrowUpRight, IconBell, IconBellRinging, IconCategory, IconChartLine,
-  IconChevronRight, IconClock, IconDatabase, IconDeviceTv, IconFileAnalytics, IconFridge, IconHeadset,
+  IconChevronLeft, IconChevronRight, IconClock, IconPlayerPause, IconPlayerPlay, IconDatabase, IconDeviceTv, IconFileAnalytics, IconFridge, IconHeadset,
   IconInfoCircle, IconMessageCheck, IconMicrowave, IconReceipt2, IconSearch, IconWashDry,
   IconWashMachine, IconWind, IconX,
 } from '@tabler/icons-react'
@@ -169,9 +169,110 @@ function Spark({ history }) {
   )
 }
 
+const AUTO_MS = 4000   // 자동으로 한 칸씩 넘기는 간격
+
+function DealCard({ d, open }) {
+  return (
+    <div className={s.card} role="link" tabIndex={0} aria-label={d.name}
+      onClick={() => open(d)} onKeyDown={e => e.key === 'Enter' && open(d)}>
+      <div className={s.cardImg}>
+        {d.image ? <img src={d.image} alt="" loading="lazy" draggable="false" /> : <IconCategory size={48} stroke={1.2} />}
+        {d.is_30d_low && <span className={s.badge}>30일 최저가</span>}
+        <button className={s.bell} aria-label={`${d.name} 가격 알림 받기`}
+          onClick={e => { e.stopPropagation(); open(d, true) }}>
+          <IconBell size={18} stroke={1.8} />
+        </button>
+      </div>
+      {(d.brand || d.category) && <div className={s.cardBr}>{[d.brand, d.category].filter(Boolean).join(' · ')}</div>}
+      <div className={s.cardNm}>{d.name}</div>
+      <div className={s.cardPr}>
+        <span className={s.cardDrop}>-{Math.round(d.drop_pct)}%</span>
+        <b>{won(d.price)}</b>
+      </div>
+      <div className={s.cardLow}>
+        {d.is_30d_low ? '30일 중 최저가' : `30일 평균보다 ${won(d.below_avg)} 낮음`}
+        {!d.history.length && ` · 가격 기록 ${d.history_days}일`}
+      </div>
+      <Spark history={d.history} />
+    </div>
+  )
+}
+
 export function DealCards({ deals, loading }) {
   const navigate = useNavigate()
-  if (!loading && !deals?.items?.length) return null   // 실제 데이터가 없으면 섹션을 숨긴다
+  const [cat, setCat] = useState('전체')
+  const [hover, setHover] = useState(false)
+  const [stopped, setStopped] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+  const [edge, setEdge] = useState({ start: true, end: false })
+  const railRef = useRef(null)
+  const drag = useRef(null)
+
+  const items = deals?.items ?? []
+  // 품목 탭: 지금 목록에 있는 품목만 · 많은 순 (품목을 모르는 제품은 전체에만 나온다)
+  const counts = {}
+  items.forEach(d => { if (d.category) counts[d.category] = (counts[d.category] || 0) + 1 })
+  const tabs = ['전체', ...Object.keys(counts).sort((x, y) => counts[y] - counts[x]).slice(0, 7)]
+  const curCat = tabs.includes(cat) ? cat : '전체'
+  const shown = curCat === '전체' ? items : items.filter(d => d.category === curCat)
+  const canSlide = shown.length > 4
+
+  const step = () => {
+    const el = railRef.current
+    const first = el?.firstElementChild
+    if (!el || !first) return 0
+    return first.getBoundingClientRect().width + parseFloat(getComputedStyle(el).columnGap || 0)
+  }
+  const updateEdge = () => {
+    const el = railRef.current
+    if (!el) return
+    setEdge({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 })
+  }
+  const move = dir => {
+    const el = railRef.current
+    if (!el) return
+    if (dir > 0 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) el.scrollTo({ left: 0, behavior: 'smooth' })
+    else el.scrollBy({ left: dir * step(), behavior: 'smooth' })
+  }
+
+  const moveRef = useRef(move)
+  useEffect(() => { moveRef.current = move })
+
+  // 자동 넘김: 마우스를 올리거나 · 끌거나 · 멈춤을 눌렀거나 · 탭이 안 보이면 쉰다
+  useEffect(() => {
+    if (!canSlide || hover || stopped) return
+    const t = setInterval(() => { if (!document.hidden && !drag.current) moveRef.current(1) }, AUTO_MS)
+    return () => clearInterval(t)
+  }, [canSlide, hover, stopped, curCat])
+
+  // 품목을 바꾸면 처음으로
+  useEffect(() => { railRef.current?.scrollTo({ left: 0 }); updateEdge() }, [curCat, shown.length])
+
+  // 마우스로 잡고 밀기 (터치는 브라우저 기본 스크롤을 쓴다)
+  const onPointerDown = e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !canSlide) return
+    drag.current = { x: e.clientX, left: railRef.current.scrollLeft, moved: false }
+    railRef.current.classList.add(s.dragging)
+  }
+  const onPointerMove = e => {
+    const d = drag.current
+    if (!d) return
+    const dx = e.clientX - d.x
+    if (Math.abs(dx) > 5) d.moved = true
+    railRef.current.scrollLeft = d.left - dx
+  }
+  const endDrag = () => {
+    const d = drag.current
+    if (!d) return
+    const el = railRef.current
+    el.classList.remove(s.dragging)
+    const w = step()
+    if (w) el.scrollTo({ left: Math.round(el.scrollLeft / w) * w, behavior: 'smooth' })
+    // 끌고 나서 손을 뗄 때 카드가 눌린 것으로 처리되지 않게 한 번 막는다
+    setTimeout(() => { drag.current = null }, 0)
+  }
+  const onClickCapture = e => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault() } }
+
+  if (!loading && !items.length) return null   // 실제 데이터가 없으면 섹션을 숨긴다
 
   const open = (d, openAlert = false) => navigate(`/report/${d.product_key}`, {
     state: {
@@ -182,7 +283,9 @@ export function DealCards({ deals, loading }) {
   })
 
   return (
-    <section className={s.section}>
+    <section className={s.section} aria-roledescription="carousel" aria-label="지금 사기 좋은 가전"
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onFocus={() => setHover(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHover(false) }}>
       <div className={s.sh}>
         <h2>지금 사기 좋은 가전<small>30일 가격 기준</small>
           <Info label="선정 기준">
@@ -190,37 +293,39 @@ export function DealCards({ deals, loading }) {
             가격 기록이 7일보다 짧은 제품은 그래프 없이 보여드려요.
           </Info>
         </h2>
+        {canSlide && (
+          <div className={s.railCtrl}>
+            <button className={s.railPlay} onClick={() => setStopped(v => !v)} aria-pressed={stopped}>
+              {stopped ? <IconPlayerPlay size={15} stroke={2} /> : <IconPlayerPause size={15} stroke={2} />}
+              {stopped ? '자동 넘김' : '멈춤'}
+            </button>
+            <button className={s.railBtn} onClick={() => move(-1)} disabled={edge.start} aria-label="이전 제품">
+              <IconChevronLeft size={18} stroke={2} />
+            </button>
+            <button className={s.railBtn} onClick={() => move(1)} aria-label="다음 제품">
+              <IconChevronRight size={18} stroke={2} />
+            </button>
+          </div>
+        )}
       </div>
-      <div className={s.grid4}>
+      {!loading && tabs.length > 2 && (
+        <div className={s.tabs} role="tablist" aria-label="품목" style={{ marginBottom: 16 }}>
+          {tabs.map(t => (
+            <button key={t} role="tab" aria-selected={t === curCat} className={t === curCat ? s.tabOn : undefined} onClick={() => setCat(t)}>
+              {t}{t !== '전체' && <span className={s.tabNum}>{counts[t]}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      <div ref={railRef} className={s.rail} onScroll={updateEdge}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerLeave={endDrag}
+        onClickCapture={onClickCapture}>
         {loading
           ? [0, 1, 2, 3].map(i => <div key={i} className={s.skel} />)
-          : deals.items.map(d => (
-            <div key={d.product_key} className={s.card} role="link" tabIndex={0}
-              onClick={() => open(d)} onKeyDown={e => e.key === 'Enter' && open(d)}>
-              <div className={s.cardImg}>
-                {d.image ? <img src={d.image} alt="" loading="lazy" /> : <IconCategory size={48} stroke={1.2} />}
-                {d.is_30d_low && <span className={s.badge}>30일 최저가</span>}
-                <button className={s.bell} aria-label={`${d.name} 가격 알림 받기`}
-                  onClick={e => { e.stopPropagation(); open(d, true) }}>
-                  <IconBell size={18} stroke={1.8} />
-                </button>
-              </div>
-              {(d.brand || d.category) && <div className={s.cardBr}>{[d.brand, d.category].filter(Boolean).join(' · ')}</div>}
-              <div className={s.cardNm}>{d.name}</div>
-              <div className={s.cardPr}>
-                <span className={s.cardDrop}>-{Math.round(d.drop_pct)}%</span>
-                <b>{won(d.price)}</b>
-              </div>
-              <div className={s.cardLow}>
-                {d.is_30d_low ? '30일 중 최저가' : `30일 평균보다 ${won(d.below_avg)} 낮음`}
-                {!d.history.length && ` · 가격 기록 ${d.history_days}일`}
-              </div>
-              <Spark history={d.history} />
-            </div>
-          ))}
+          : shown.map(d => <DealCard key={d.product_key} d={d} open={open} />)}
       </div>
       {!loading && deals.updated_at && (
-        <p className={s.src}><IconDatabase size={15} stroke={1.8} />{deals.sources} 판매처 가격 · {kDate(deals.updated_at)} 기준</p>
+        <p className={s.src}><IconDatabase size={15} stroke={1.8} />{deals.sources} 판매처 가격 · {kDate(deals.updated_at)} 기준 · {items.length}개 중 {shown.length}개</p>
       )}
     </section>
   )
