@@ -169,6 +169,16 @@ function Spark({ history }) {
   )
 }
 
+// 품목 → 묶음 (헤더 카테고리 묶음 + 그 밖에 자주 나오는 품목)
+const DEAL_GROUP = Object.fromEntries([
+  ...PRODUCT_CATEGORIES.flatMap(g => g.items.map(it => [it, g.name])),
+  ['의류관리기', '생활가전'], ['스타일러', '생활가전'], ['세탁건조기', '생활가전'], ['청소기', '생활가전'],
+  ['정수기', '생활가전'], ['냉난방기', '생활가전'], ['김치냉장고', '생활가전'],
+  ['오븐', '주방가전'], ['인덕션', '주방가전'], ['전기레인지', '주방가전'], ['토스터', '주방가전'],
+  ['전기히터', '계절가전'], ['히터', '계절가전'], ['서큘레이터', '계절가전'],
+  ['헤어드라이어', '개인가전'], ['헤어스타일러', '개인가전'],
+])
+
 const AUTO_MS = 4000   // 자동으로 한 칸씩 넘기는 간격
 
 function DealCard({ d, open }) {
@@ -209,12 +219,14 @@ export function DealCards({ deals, loading }) {
 
   const items = deals?.items ?? []
   // 품목 탭: 지금 목록에 있는 품목만 · 많은 순 (품목을 모르는 제품은 전체에만 나온다)
+  // 품목이 여러 개로 흩어져 1~2개씩만 있어서 묶음(생활가전 · 주방가전 …)으로 탭을 만든다
+  const groupOf = d => DEAL_GROUP[d.category] ?? null
   const counts = {}
-  items.forEach(d => { if (d.category) counts[d.category] = (counts[d.category] || 0) + 1 })
-  // 한 줄(4개)을 채우는 품목만 탭으로 · 적은 품목은 전체에서 본다
-  const tabs = ['전체', ...Object.keys(counts).filter(c => counts[c] >= 4).sort((x, y) => counts[y] - counts[x]).slice(0, 7)]
+  items.forEach(d => { const g = groupOf(d); if (g) counts[g] = (counts[g] || 0) + 1 })
+  // 한 줄(4개)을 채우는 묶음만 탭으로 · 적은 묶음은 전체에서 본다
+  const tabs = ['전체', ...Object.keys(counts).filter(c => counts[c] >= 4).sort((x, y) => counts[y] - counts[x])]
   const curCat = tabs.includes(cat) ? cat : '전체'
-  const shown = curCat === '전체' ? items : items.filter(d => d.category === curCat)
+  const shown = curCat === '전체' ? items : items.filter(d => groupOf(d) === curCat)
   const canSlide = shown.length > 4
 
   const step = () => {

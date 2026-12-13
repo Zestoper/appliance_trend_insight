@@ -49,19 +49,22 @@ async def _lookup_meta(deals: list[dict]) -> dict[str, dict]:
         m = out.get(k, {})
         return bool(m.get("image") and m.get("brand") and m.get("category"))
 
-    for d in deals:
+    sem = asyncio.Semaphore(8)   # 제품이 많아져서 (최대 80개) 한 번에 8개씩 동시에 찾는다
+
+    async def one(d: dict) -> None:
         key, name = d["product_key"], d["name"]
         if done(key):
-            continue
+            return
         # 번호로 먼저 · 못 찾으면 이름으로 (가격 이력의 이름 = 검색 결과의 title)
         patterns = [f'%"id": {json.dumps(key)}%', f'%"title": {json.dumps(name, ensure_ascii=False)}%']
         for pat in patterns:
             if done(key):
                 break
             try:
-                rows = await fetchall(
-                    "SELECT query, items FROM search_store WHERE items LIKE %s ORDER BY updated_at DESC LIMIT 3", (pat,),
-                )
+                async with sem:
+                    rows = await fetchall(
+                        "SELECT query, items FROM search_store WHERE items LIKE %s ORDER BY updated_at DESC LIMIT 3", (pat,),
+                    )
             except Exception as e:
                 logger.warning("[home] 제품 정보 조회 실패 [%s]: %s", key, e)
                 break
@@ -82,6 +85,18 @@ async def _lookup_meta(deals: list[dict]) -> dict[str, dict]:
                     meta["category"] = r["query"]
                 if done(key):
                     break
+
+    await asyncio.gather(*(one(d) for d in deals))
+
+    # 그래도 품목을 모르면 상품 이름에 품목 단어가 있는지로 정한다 (예: "… 에어프라이어 5.5L")
+    for d in deals:
+        meta = out.setdefault(d["product_key"], {})
+        if meta.get("category"):
+            continue
+        for cat, rule in CATEGORY_RULES.items():
+            if any(w and w in d["name"] for w in rule.get("must", [])):
+                meta["category"] = cat
+                break
     return out
 
 
@@ -143,7 +158,7 @@ def _pick_deals(rows: list[dict], limit: int, fresh_since: str | None = None) ->
 
 @router.get("/deals")
 async def home_deals(limit: int = 4):
-    limit = max(1, min(limit, 40))   # 메인 카드 넘기기 · 품목 탭용으로 넉넉히
+    limit = max(1, min(limit, 80))   # 메인 카드 넘기기 · 품목 묶음 탭용으로 넉넉히
     hit = _deals_cache.get(limit)
     if hit and time.time() - hit[0] < _DEALS_TTL:
         return hit[1]
