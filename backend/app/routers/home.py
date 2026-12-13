@@ -108,7 +108,9 @@ def _name_key(name: str) -> str:
     return re.sub(r"\s+", "", (name or "").lower())
 
 
-def _pick_deals(rows: list[dict], limit: int, fresh_since: str | None = None) -> list[dict]:
+def _pick_deals(rows: list[dict], limit: int, fresh_since: str | None = None, include_all: bool = False) -> list[dict]:
+    """include_all=True면 사기 좋은 조건에 안 맞는 제품도 넣고 is_deal로 표시한다 (품목 탭 채우기용)
+    — 냉장고 · 에어컨처럼 한 달 내내 가격이 거의 안 움직이는 품목은 조건에 맞는 제품이 1~2개뿐이라서."""
     by_key: dict[str, dict] = {}
     for r in rows:
         k = str(r["product_key"])
@@ -131,7 +133,10 @@ def _pick_deals(rows: list[dict], limit: int, fresh_since: str | None = None) ->
         avg_prior = sum(prior) / len(prior)
         drop_pct = (avg_prior - cur) / avg_prior * 100
         is_low = cur <= min(prior) and cur < max(prior)
-        if drop_pct > MAX_DROP_PCT or (drop_pct < MIN_DROP_PCT and not is_low):
+        if drop_pct > MAX_DROP_PCT:
+            continue   # 잘못 쌓인 가격일 가능성이 커서 어느 쪽에도 넣지 않는다
+        is_deal = is_low or drop_pct >= MIN_DROP_PCT
+        if not is_deal and not include_all:
             continue
         deals.append({
             "product_key": k,
@@ -140,11 +145,12 @@ def _pick_deals(rows: list[dict], limit: int, fresh_since: str | None = None) ->
             "drop_pct": round(drop_pct, 1),
             "below_avg": int(round(avg_prior - cur)),
             "is_30d_low": is_low,
+            "is_deal": is_deal,
             "history_days": len(days),
             "history": [{"date": d, "price": p} for d, p in days] if len(days) >= GRAPH_MIN_DAYS else [],
             "price_date": cur_date,
         })
-    deals.sort(key=lambda x: (x["is_30d_low"], x["drop_pct"]), reverse=True)
+    deals.sort(key=lambda x: (x["is_deal"], x["is_30d_low"], x["drop_pct"]), reverse=True)
     # 다나와 · 에누리에 같은 제품이 따로 쌓인 경우 하나만 보여 준다
     out, seen = [], set()
     for d in deals:
@@ -187,29 +193,37 @@ async def home_deals(limit: int = 4, per_cat: int = 0):
         logger.warning("[home] 가격 이력 조회 실패: %s", e)
         return {"items": [], "tracked_products": None, "updated_at": None, "categories": []}
 
-    all_deals = _pick_deals(rows, 100000, fresh_since)   # 조건에 맞는 전부 (순서 = 최저가 · 하락률)
-    # 사진 · 품목: 저장해 둔 정보와 이름 분류는 전부 · 검색 결과 저장소 조회는 앞쪽 200개만 (느려지지 않게)
-    meta = await _lookup_meta(all_deals, store_for={d["product_key"] for d in all_deals[:200]})
-    for d in all_deals:
+    # 최근 가격이 있는 추적 제품 전부 (사기 좋은 제품이 앞 · 나머지는 is_deal=False)
+    tracked_all = _pick_deals(rows, 100000, fresh_since, include_all=True)
+    # 사진 · 품목: 저장해 둔 정보와 이름 분류는 전부 · 검색 결과 저장소 조회는 앞쪽 250개만 (느려지지 않게)
+    meta = await _lookup_meta(tracked_all, store_for={d["product_key"] for d in tracked_all[:250]})
+    for d in tracked_all:
         d.update({"image": None, "brand": None, "category": None, **meta.get(d["product_key"], {})})
+    all_deals = [d for d in tracked_all if d["is_deal"]]
 
+    # 품목별: 추적 제품 수(많은 순) · 그중 사기 좋은 조건에 맞는 수
     counts: dict[str, int] = {}
-    for d in all_deals:
-        if d["category"]:
-            counts[d["category"]] = counts.get(d["category"], 0) + 1
-    picked = {d["product_key"] for d in all_deals[:limit]}
+    deal_counts: dict[str, int] = {}
+    for d in tracked_all:
+        c = d["category"]
+        if c:
+            counts[c] = counts.get(c, 0) + 1
+            if d["is_deal"]:
+                deal_counts[c] = deal_counts.get(c, 0) + 1
+    picked = {d["product_key"] for d in all_deals[:limit]}      # 전체 탭: 사기 좋은 제품만
     if per_cat:
         taken: dict[str, int] = {}
-        for d in all_deals:
+        for d in tracked_all:                                     # 품목 탭: 사기 좋은 제품 먼저 · 모자라면 내린 순으로 채움
             c = d["category"]
             if c and taken.get(c, 0) < per_cat:
                 taken[c] = taken.get(c, 0) + 1
                 picked.add(d["product_key"])
-    items = [d for d in all_deals if d["product_key"] in picked]
+    items = [d for d in tracked_all if d["product_key"] in picked]
     latest = max((d["price_date"] for d in items), default=None)
     result = {
         "items": items,
-        "categories": [{"name": c, "count": n} for c, n in sorted(counts.items(), key=lambda x: -x[1])],
+        "categories": [{"name": c, "count": n, "deals": deal_counts.get(c, 0)}
+                       for c, n in sorted(counts.items(), key=lambda x: -x[1])],
         "total": len(all_deals),
         "tracked_products": int(tracked["n"]) if tracked and tracked.get("n") else None,
         "updated_at": latest,
