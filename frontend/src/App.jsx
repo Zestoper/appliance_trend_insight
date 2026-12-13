@@ -16,6 +16,7 @@ import Recommend from './pages/Recommend'
 import Trend from './pages/Trend'
 import Admin from './pages/Admin'
 import MyPage from './pages/MyPage'
+import Alerts from './pages/Alerts'
 import B2BHome from './pages/B2BHome'
 import B2BAnalysis from './pages/B2BAnalysis'
 import Chat from './pages/Chat'
@@ -47,6 +48,7 @@ export default function App() {
             <Route path="/trend"             element={<Trend />} />
             <Route path="/admin"             element={<Admin />} />
             <Route path="/mypage"            element={<MyPage />} />
+            <Route path="/alerts"            element={<Alerts />} />
             <Route path="/b2b"               element={<B2BHome />} />
             <Route path="/b2b/analysis"      element={<B2BAnalysis />} />
             {/* 결제는 출시에서 뺐다. 옛 요금제 주소로 들어오면 B2B 홈으로 보낸다 */}

@@ -5,6 +5,7 @@ import styles from '../styles/Chat.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
 import { ArrowRight } from 'lucide-react'
+import { IconHeadset } from '@tabler/icons-react'
 
 // **굵게** 를 <strong>으로 바꾼다 (LLM이 강조 표시를 자주 써서)
 function renderInline(text) {
@@ -139,26 +140,26 @@ export default function Chat() {
       <div className={styles.layout}>
         {/* 헤더 */}
         <div className={styles.header}>
-          <span className={styles.badge}>AI INSIGHT</span>
-          <h1 className={styles.title}>가전 트렌드 AI 분석</h1>
-          <p className={styles.subtitle}>제품명이나 카테고리를 입력하면 RAG 기반 리포트를 생성합니다</p>
+          <h1 className={styles.title}>AI 상담원</h1>
+          <p className={styles.subtitle}>어떤 제품을 살지 · 언제 살지 · 어떻게 쓰는지 편하게 물어보세요</p>
 
-          <div className={styles.targetToggle}>
-            <button
-              className={`${styles.targetBtn} ${target === 'b2c' ? styles.targetBtnActive : ''}`}
-              onClick={() => setTarget('b2c')}
-            >
-              소비자 리포트
-            </button>
-            {isB2B && (
+          {/* 사업자 · 관리자만 시장 분석 상담으로 바꿀 수 있다 */}
+          {isB2B && (
+            <div className={styles.targetToggle}>
+              <button
+                className={`${styles.targetBtn} ${target === 'b2c' ? styles.targetBtnActive : ''}`}
+                onClick={() => setTarget('b2c')}
+              >
+                구매 상담
+              </button>
               <button
                 className={`${styles.targetBtn} ${target === 'b2b' ? styles.targetBtnActive : ''}`}
                 onClick={() => setTarget('b2b')}
               >
-                시장 분석 리포트
+                시장 분석
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* 메시지 영역 */}
@@ -166,12 +167,10 @@ export default function Chat() {
           {messages.length === 0 && (
             <div className={styles.empty}>
               <div className={styles.emptyIcon}>
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                </svg>
+                <IconHeadset size={32} stroke={1.5} />
               </div>
-              <p className={styles.emptyTitle}>무엇이든 물어보세요</p>
-              <p className={styles.emptyDesc}>제품명, 카테고리, 트렌드 키워드를 입력해보세요</p>
+              <p className={styles.emptyTitle}>{target === 'b2c' ? '이런 걸 물어볼 수 있어요' : '시장 흐름을 물어보세요'}</p>
+              <p className={styles.emptyDesc}>{target === 'b2c' ? '품목 · 모델명 · 우리 집 조건을 같이 적으면 더 정확해요' : '품목이나 브랜드를 넣으면 검색량 · 후기 흐름으로 답해요'}</p>
               <div className={styles.suggestions}>
                 {(target === 'b2c'
                 ? ['로봇청소기 실제 후기', '에어컨 여름 구매 타이밍', '비스포크 냉장고 장단점', '공기청정기 어떤 거 살까']
@@ -227,7 +226,7 @@ export default function Chat() {
         <div className={styles.inputBar}>
           {!isLoggedIn ? (
             <div className={styles.loginGate}>
-              <span>로그인 후 AI 분석을 이용할 수 있어요</span>
+              <span>로그인하면 AI 상담원과 대화할 수 있어요</span>
               <button className={styles.loginBtn} onClick={() => navigate('/login')}>
                로그인하기 <ArrowRight size="1em" />
               </button>

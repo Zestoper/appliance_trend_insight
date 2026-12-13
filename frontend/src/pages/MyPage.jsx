@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import Navbar from '../components/common/Navbar'
 import s from '../styles/MyPage.module.css'
 import { API_BASE, TIER_LABEL } from '../config'
-import { ArrowLeft, ArrowRight, Building2, Lock, User, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, Lock, User } from 'lucide-react'
 
 const API = API_BASE
 
@@ -21,7 +21,6 @@ export default function MyPage() {
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(null)
   const [alerts, setAlerts] = useState([])
-  const [alertDeleting, setAlertDeleting] = useState({})
   // 비밀번호 변경
   const [pwOpen, setPwOpen] = useState(false)
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' })
@@ -47,19 +46,6 @@ export default function MyPage() {
       .then(data => setAlerts(data.alerts || []))
       .catch(() => {})
   }, [isLoggedIn, token])
-
-  async function deleteAlert(alertId) {
-    setAlertDeleting(prev => ({ ...prev, [alertId]: true }))
-    try {
-      await fetch(`${API}/api/user/alerts/${alertId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      setAlerts(prev => prev.filter(a => a.alert_id !== alertId))
-    } finally {
-      setAlertDeleting(prev => ({ ...prev, [alertId]: false }))
-    }
-  }
 
   async function changePassword() {
     setPwMsg({ ok: false, text: '' })
@@ -256,35 +242,13 @@ export default function MyPage() {
             </div>
           )}
 
-          {/* 가격 알림 목록 */}
+          {/* 가격 알림 → 가격 알림 화면 */}
           <div className={s.section}>
             <p className={s.sectionTitle}>가격 알림</p>
-            {alerts.length === 0 ? (
-              <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
-                등록된 가격 알림이 없어요. 제품 리포트에서 설정할 수 있어요.
-              </p>
-            ) : (
-              <div className={s.alertList}>
-                {alerts.map(a => (
-                  <div key={a.alert_id} className={s.alertRow}>
-                    <div className={s.alertInfo}>
-                      <p className={s.alertName}>{a.product_name}</p>
-                      <p className={s.alertMeta}>
-                        목표 <strong>{Number(a.target_price).toLocaleString()}원</strong>
-                        &nbsp;·&nbsp;현재 {Number(a.current_price).toLocaleString()}원
-                      </p>
-                    </div>
-                    <button
-                      className={s.alertDeleteBtn}
-                      disabled={!!alertDeleting[a.alert_id]}
-                      onClick={() => deleteAlert(a.alert_id)}
-                    >
-                      {alertDeleting[a.alert_id] ? '…' : <X size="1em" />}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <button className={s.homeBtn} style={{ width: '100%', justifyContent: 'space-between' }} onClick={() => navigate('/alerts')}>
+              <span>{alerts.length > 0 ? `등록한 알림 ${alerts.length}개` : '등록한 알림이 없어요'}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>알림 관리 <ArrowRight size="1em" /></span>
+            </button>
           </div>
 
           {/* 버튼 */}
