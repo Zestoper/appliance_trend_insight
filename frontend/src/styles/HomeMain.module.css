@@ -23,8 +23,12 @@
   color: var(--ink);
   background: var(--surface);
   letter-spacing: -0.2px;
-  min-height: 100vh;
-  overflow-x: clip;
+  /* 사이트 전체 body가 overflow: hidden이라 메인은 이 칸이 직접 스크롤한다 */
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 :global([data-theme="dark"]) .page {
   --sky-t: #5FB3EA;
