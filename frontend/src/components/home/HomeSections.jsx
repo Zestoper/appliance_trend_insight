@@ -218,8 +218,6 @@ export function DealCards({ deals, loading }) {
   // 품목 탭: 지금 목록에 있는 품목만 · 많은 순 (품목을 모르는 제품은 전체에만 나온다)
   // 품목 탭: 서버가 센 품목별 개수(많은 순) 그대로 · 많은 품목이 앞 · 적은 품목은 뒤
   const catList = deals?.categories ?? []
-  const counts = Object.fromEntries(catList.map(c => [c.name, c.count]))
-  const dealCounts = Object.fromEntries(catList.map(c => [c.name, c.deals ?? 0]))
   const allTabs = ['전체', ...catList.map(c => c.name)]
   const [moreTabs, setMoreTabs] = useState(false)
   const curCat = allTabs.includes(cat) ? cat : '전체'
@@ -327,12 +325,12 @@ export function DealCards({ deals, loading }) {
         <div className={`${s.tabs} ${s.tabsWrap}`} role="tablist" aria-label="품목" style={{ marginBottom: 16 }}>
           {tabs.map(t => (
             <button key={t} role="tab" aria-selected={t === curCat} className={t === curCat ? s.tabOn : undefined} onClick={() => setCat(t)}>
-              {t}{t !== '전체' && <span className={s.tabNum}>{counts[t]}</span>}
+              {t}
             </button>
           ))}
           {allTabs.length > TAB_LIMIT + 1 && (
             <button className={s.tabMore} onClick={() => setMoreTabs(v => !v)} aria-expanded={moreTabs}>
-              {moreTabs ? '접기' : `품목 ${allTabs.length - 1 - TAB_LIMIT}개 더 보기`}
+              {moreTabs ? '접기' : '품목 더 보기'}
               <IconChevronDown size={15} stroke={2} style={{ transform: moreTabs ? 'rotate(180deg)' : undefined }} />
             </button>
           )}
@@ -346,7 +344,7 @@ export function DealCards({ deals, loading }) {
           : shown.map(d => <DealCard key={d.product_key} d={d} open={open} />)}
       </div>
       {!loading && deals.updated_at && (
-        <p className={s.src}><IconDatabase size={15} stroke={1.8} />{deals.sources} 판매처 가격 · {kDate(deals.updated_at)} 기준 · {curCat === '전체' ? `사기 좋은 조건에 맞는 ${deals.total ?? shown.length}개 중 상위 ${shown.length}개` : `${curCat} 추적 ${counts[curCat] ?? shown.length}개 중 내린 순 ${shown.length}개 · 사기 좋은 조건 ${dealCounts[curCat] ?? 0}개`}</p>
+        <p className={s.src}><IconDatabase size={15} stroke={1.8} />{deals.sources} 판매처 가격 · {kDate(deals.updated_at)} 기준</p>
       )}
     </section>
   )
