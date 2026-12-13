@@ -4,12 +4,13 @@ import Navbar from '../components/common/Navbar'
 import styles from '../styles/Timing.module.css'
 import { API_BASE } from '../config'
 import { ArrowLeft, ArrowRight, Diamond } from 'lucide-react'
+import { IconDatabase, IconPhoto } from '@tabler/icons-react'
 
 const QUICK_EXAMPLES = [
   '삼성 비스포크 냉장고',
   'LG 스타일러',
   '다이슨 에어랩',
-  '삼성 갤럭시 버즈',
+  '위닉스 제습기',
   '로보락 로봇청소기',
   'LG 휘센 에어컨',
   '삼성 드럼세탁기',
@@ -481,10 +482,65 @@ function SearchChart({ data }) {
 const LIST_PAGE_SIZE = 12
 const _EXCLUDE_LIST = ['렌탈', '월렌탈', '구독', '리스', '대여', '렌트', '부품', '필터', '액세서리', '케이스', '호환']
 
+const won = n => `${Number(n).toLocaleString('ko-KR')}원`
+
+function MiniSpark({ history }) {
+  if (!history?.length) return null
+  const ps = history.map(h => h.price)
+  const lo = Math.min(...ps), hi = Math.max(...ps)
+  const pts = ps.map((p, i) => `${((i / (ps.length - 1)) * 200).toFixed(1)},${(hi === lo ? 12 : 2 + (1 - (p - lo) / (hi - lo)) * 20).toFixed(1)}`).join(' ')
+  return (
+    <svg className={styles.dealSpark} viewBox="0 0 200 24" preserveAspectRatio="none" aria-label="30일 가격 흐름">
+      <polyline points={pts} fill="none" stroke="var(--brand)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+// 검색 전 빈 화면: 지금 가격이 내려간 제품 (메인과 같은 실제 데이터 · 없으면 칸을 숨긴다)
+function DropDeals({ onPick }) {
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    let off = false
+    fetch(`${API_BASE}/api/home/deals?limit=8`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (!off) setData(d) })
+      .catch(() => {})
+    return () => { off = true }
+  }, [])
+  if (!data?.items?.length) return null
+  const day = data.updated_at ? `${Number(data.updated_at.slice(5, 7))}월 ${Number(data.updated_at.slice(8, 10))}일` : null
+  return (
+    <section className={styles.deals}>
+      <div className={styles.dealsHead}>
+        <h2>지금 가격이 내려간 제품</h2>
+        <span>30일 평균 대비 · 누르면 바로 분석해요</span>
+      </div>
+      <div className={styles.dealGrid}>
+        {data.items.map(d => (
+          <button key={d.product_key} className={styles.deal} onClick={() => onPick(d)}>
+            <span className={styles.dealImg}>
+              {d.image ? <img src={d.image} alt="" loading="lazy" /> : <IconPhoto size={22} stroke={1.4} />}
+            </span>
+            <span className={styles.dealInfo}>
+              {(d.brand || d.category) && <span className={styles.dealBr}>{[d.brand, d.category].filter(Boolean).join(' · ')}</span>}
+              <span className={styles.dealNm}>{d.name}</span>
+              <span className={styles.dealPr}><em>-{Math.round(d.drop_pct)}%</em><b>{won(d.price)}</b></span>
+              <span className={styles.dealLow}>{d.is_30d_low ? '30일 중 최저가' : `30일 평균보다 ${won(d.below_avg)} 낮음`}</span>
+              <MiniSpark history={d.history} />
+            </span>
+          </button>
+        ))}
+      </div>
+      {day && <p className={styles.dealSrc}><IconDatabase size={14} stroke={1.8} />{data.sources} 판매처 가격 · {day} 기준</p>}
+    </section>
+  )
+}
+
 export default function Timing() {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlQ   = searchParams.get('q')   || ''
   const urlPid = searchParams.get('pid') || ''
+  const urlPrice = searchParams.get('price') || ''
 
   const [input, setInput] = useState(urlQ)
   const [listResults, setListResults] = useState([])
@@ -538,7 +594,7 @@ export default function Timing() {
         const data = await fetch(
           // 목록에서 본 가격도 보낸다 → 서버가 렌탈 · 다른 모델을 현재가로 고르지 않게 (0.5~2배 안에서만)
           `${API_BASE}/api/timing?category=${encodeURIComponent(title)}&product_id=${encodeURIComponent(urlPid)}`
-            + (cached?.price ? `&price=${cached.price}` : '')
+            + ((cached?.price || urlPrice) ? `&price=${cached?.price || urlPrice}` : '')
         ).then(r => r.json())
         if (cancelled) return
         if (!data.analysis) setError(data.error ?? '분석 실패')
@@ -573,7 +629,6 @@ export default function Timing() {
       <div className={styles.container}>
 
         <div className={styles.header}>
-          <span className={styles.badge}>구매 타이밍</span>
           <h1 className={styles.title}>지금 사야 할까요?</h1>
           <p className={styles.subtitle}>
             브랜드나 제품명으로 검색해 원하는 제품을 고르면<br />
@@ -597,7 +652,7 @@ export default function Timing() {
                 type="text"
                 value={input}
                 onChange={e => setInput(e.target.value)}
-                placeholder="브랜드나 제품명 입력 (예: 삼성, 아이폰 14)"
+                placeholder="브랜드나 제품명 입력 (예: 비스포크 냉장고 · AS186HWWL)"
                 autoFocus
               />
               <button type="submit" className={styles.searchBtn}>검색</button>
@@ -614,6 +669,10 @@ export default function Timing() {
               </button>
             ))}
           </div>
+        )}
+
+        {view === 'idle' && (
+          <DropDeals onPick={d => setSearchParams({ q: d.name, pid: String(d.product_key), price: String(d.price) })} />
         )}
 
         {/* 로딩 */}
