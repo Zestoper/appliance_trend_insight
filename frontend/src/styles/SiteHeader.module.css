@@ -32,6 +32,11 @@
   background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px;
   box-shadow: 0 12px 32px rgba(15, 37, 64, .12);
 }
+.dropRight { left: auto; right: 0; width: 220px; }
+.dropGroup + .dropGroup { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.dropTitle { font-size: 12px; font-weight: 700; color: var(--ink-3); padding: 6px 10px 2px; }
+.dropRight .dropItem { align-items: center; padding: 8px 10px; }
+.dropRight .dropIcon { width: 30px; height: 30px; }
 .dropWide { display: grid; grid-template-columns: repeat(5, minmax(110px, 1fr)); gap: 4px 16px; padding: 16px; width: 660px; left: -120px; }
 .dropWide h4 { font-size: 12px; font-weight: 700; color: var(--ink-3); margin: 0 0 6px 8px; }
 .dropWide button { display: block; width: 100%; text-align: left; padding: 7px 8px; border-radius: 7px; font-size: 14px; color: var(--ink-2); }

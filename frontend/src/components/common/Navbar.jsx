@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   IconChevronDown, IconClock, IconHeadset, IconMenu2, IconMoon, IconSearch,
-  IconSparkles, IconSun, IconUser, IconX, IconBuildingStore, IconReportAnalytics,
+  IconSparkles, IconSun, IconUser, IconX, IconBell, IconLogout, IconShieldCheck, IconBuildingStore, IconReportAnalytics,
 } from '@tabler/icons-react'
 import LogoMark from './LogoMark'
 import { useTheme } from '../../context/ThemeContext'
@@ -23,7 +23,7 @@ const BUSINESS = [
 ]
 const ERR = '가전제품 키워드를 입력해주세요 (예: 에어컨, 냉장고)'
 
-function SearchBox({ autoFocus, onDone }) {
+function SearchBox({ autoFocus, onDone, onBlurOut }) {
   const navigate = useNavigate()
   const [err, setErr] = useState('')
   function submit(e) {
@@ -37,7 +37,8 @@ function SearchBox({ autoFocus, onDone }) {
     navigate(`/products/${encodeURIComponent(q)}`)
   }
   return (
-    <form className={s.search} role="search" onSubmit={submit}>
+    <form className={s.search} role="search" onSubmit={submit}
+      onBlur={e => { if (onBlurOut && !e.currentTarget.contains(e.relatedTarget)) onBlurOut() }}>
       <label className={s.searchBox}>
         <IconSearch size={18} stroke={2} aria-hidden="true" />
         <input name="q" autoFocus={autoFocus} placeholder="품목이나 모델명 검색" aria-label="가전 검색"
@@ -58,14 +59,19 @@ function DropBtn({ k, label, active, drop, setDrop }) {
   )
 }
 
-function DropList({ items, go }) {
+function DropList({ groups, go, right }) {
   return (
-    <div className={s.drop} role="menu">
-      {items.map(({ to, label, desc, Icon }) => (
-        <button key={to} role="menuitem" className={s.dropItem} onClick={() => go(to)}>
-          <span className={s.dropIcon}><Icon size={19} stroke={1.8} /></span>
-          <span><b>{label}</b><small>{desc}</small></span>
-        </button>
+    <div className={`${s.drop} ${right ? s.dropRight : ''}`} role="menu">
+      {groups.map(g => (
+        <div key={g.title ?? 'main'} className={s.dropGroup}>
+          {g.title && <p className={s.dropTitle}>{g.title}</p>}
+          {g.items.map(({ to, label, desc, Icon, onClick }) => (
+            <button key={label} role="menuitem" className={s.dropItem} onClick={onClick ?? (() => go(to))}>
+              <span className={s.dropIcon}><Icon size={19} stroke={1.8} /></span>
+              <span><b>{label}</b>{desc && <small>{desc}</small>}</span>
+            </button>
+          ))}
+        </div>
       ))}
     </div>
   )
@@ -120,7 +126,7 @@ export default function Navbar() {
 
   const on = (...paths) => paths.some(p => (p === '/' ? pathname === '/' : pathname.startsWith(p)))
   const go = to => { setDrop(null); setPanel(false); navigate(to) }
-  const alertTo = isLoggedIn ? '/mypage' : '/login'
+  const alertTo = '/alerts'
 
   return (
     <>
@@ -149,24 +155,23 @@ export default function Navbar() {
             </div>
             <Link to="/trend" className={`${s.link} ${on('/trend') ? s.on : ''}`}>트렌드</Link>
             <Link to="/compare" className={`${s.link} ${on('/compare') ? s.on : ''}`}>제품 비교</Link>
-            <Link to={alertTo} className={`${s.link} ${on('/mypage') ? s.on : ''}`}>가격 알림</Link>
+            <Link to={alertTo} className={`${s.link} ${on('/alerts') ? s.on : ''}`}>가격 알림</Link>
             <div className={s.item}>
-              <DropBtn drop={drop} setDrop={setDrop} k="svc" label="서비스" active={on('/timing', '/recommend', '/chat')} />
-              {drop === 'svc' && <DropList items={SERVICES} go={go} />}
+              <DropBtn drop={drop} setDrop={setDrop} k="svc" label="서비스" active={on('/timing', '/recommend', '/chat', '/b2b')} />
+              {drop === 'svc' && (
+                <DropList go={go} groups={[
+                  { items: SERVICES },
+                  ...(business ? [{ title: '사업자 전용', items: BUSINESS }] : []),
+                ]} />
+              )}
             </div>
-            {business && (
-              <div className={s.item}>
-                <DropBtn drop={drop} setDrop={setDrop} k="biz" label={<>비즈니스<span className={s.bizTag}>사업자</span></>} active={on('/b2b')} />
-                {drop === 'biz' && <DropList items={BUSINESS} go={go} />}
-              </div>
-            )}
           </nav>
 
           <div className={s.right}>
             {!isHome && (
               <span className={s.desktopOnly}>
                 {searchOpen
-                  ? <SearchBox autoFocus onDone={() => setSearchOpen(false)} />
+                  ? <SearchBox autoFocus onDone={() => setSearchOpen(false)} onBlurOut={() => setSearchOpen(false)} />
                   : <button className={s.iconBtn} onClick={() => setSearchOpen(true)} aria-label="검색"><IconSearch size={20} stroke={1.8} /></button>}
               </span>
             )}
@@ -175,13 +180,23 @@ export default function Navbar() {
             </button>
             {isLoggedIn ? (
               <>
-                {user?.role === 'admin' && <Link to="/admin" className={`${s.textBtn} ${s.desktopOnly}`}>관리자</Link>}
-                <button className={s.userBtn} onClick={() => navigate('/mypage')} aria-label="마이페이지">
-                  <span className={s.avatar}><IconUser size={16} stroke={1.8} /></span>
-                  <span className={s.userName}>{name}</span>
-                  <span className={s.userType}>{isActiveBusiness(user) ? '사업자' : user?.role === 'admin' ? '관리자' : '개인'}</span>
-                </button>
-                <button className={`${s.textBtn} ${s.desktopOnly}`} onClick={logout}>로그아웃</button>
+                <div className={s.item}>
+                  <button className={`${s.userBtn} ${drop === 'user' ? s.open : ''}`} aria-haspopup="true" aria-expanded={drop === 'user'}
+                    onClick={() => setDrop(d => (d === 'user' ? null : 'user'))}>
+                    <span className={s.avatar}><IconUser size={16} stroke={1.8} /></span>
+                    <span className={s.userName}>{name}</span>
+                    <span className={s.userType}>{isActiveBusiness(user) ? '사업자' : user?.role === 'admin' ? '관리자' : '개인'}</span>
+                    <IconChevronDown className={`${s.chev} ${s.desktopOnly}`} size={15} stroke={2} />
+                  </button>
+                  {drop === 'user' && (
+                    <DropList go={go} right groups={[{ items: [
+                      { to: '/mypage', label: '마이페이지', Icon: IconUser },
+                      { to: '/alerts', label: '가격 알림', Icon: IconBell },
+                      ...(user?.role === 'admin' ? [{ to: '/admin', label: '관리자 페이지', Icon: IconShieldCheck }] : []),
+                      { label: '로그아웃', Icon: IconLogout, onClick: () => { setDrop(null); logout() } },
+                    ] }]} />
+                  )}
+                </div>
               </>
             ) : (
               <Link to="/login" className={s.loginBtn}>로그인</Link>
