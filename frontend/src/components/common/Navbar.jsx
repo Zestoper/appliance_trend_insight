@@ -153,8 +153,8 @@ export default function Navbar() {
                 </div>
               )}
             </div>
-            <Link to="/trend" className={`${s.link} ${on('/trend') ? s.on : ''}`}>트렌드</Link>
             <Link to="/compare" className={`${s.link} ${on('/compare') ? s.on : ''}`}>제품 비교</Link>
+            <Link to="/trend" className={`${s.link} ${on('/trend') ? s.on : ''}`}>트렌드</Link>
             <Link to={alertTo} className={`${s.link} ${on('/alerts') ? s.on : ''}`}>가격 알림</Link>
             <div className={s.item}>
               <DropBtn drop={drop} setDrop={setDrop} k="svc" label="서비스" active={on('/timing', '/recommend', '/chat', '/b2b')} />
@@ -227,8 +227,8 @@ export default function Navbar() {
               ))}
             </div>
           )}
-          <button className={s.pRow} onClick={() => go('/trend')}>트렌드</button>
           <button className={s.pRow} onClick={() => go('/compare')}>제품 비교</button>
+          <button className={s.pRow} onClick={() => go('/trend')}>트렌드</button>
           <button className={s.pRow} onClick={() => go(alertTo)}>가격 알림</button>
           {SERVICES.map(({ to, label }) => (
             <button key={to} className={s.pRow} onClick={() => go(to)}>{label}</button>
