@@ -20,7 +20,7 @@ export default function Home() {
   const [mine, setMine] = useState({ token: null, alerts: null, summary: null })
 
   useEffect(() => {
-    getJson(`${API_BASE}/api/home/deals?limit=60`).then(d => { setDeals(d); setDealsLoading(false) })
+    getJson(`${API_BASE}/api/home/deals?limit=40&per_cat=12`).then(d => { setDeals(d); setDealsLoading(false) })
     getJson(`${API_BASE}/api/home/rising`).then(setRising)
   }, [])
 
