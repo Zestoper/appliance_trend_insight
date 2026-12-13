@@ -212,8 +212,14 @@ export function DealCards({ deals, loading }) {
   // 품목 탭: 서버가 센 품목별 개수(많은 순) 그대로 · 많은 품목이 앞 · 적은 품목은 뒤
   const catList = deals?.categories ?? []
   const counts = Object.fromEntries(catList.map(c => [c.name, c.count]))
-  const tabs = ['전체', ...catList.map(c => c.name)]
-  const curCat = tabs.includes(cat) ? cat : '전체'
+  const allTabs = ['전체', ...catList.map(c => c.name)]
+  const [moreTabs, setMoreTabs] = useState(false)
+  const curCat = allTabs.includes(cat) ? cat : '전체'
+  // 품목이 많아 한 줄을 넘으면 앞 9개만 보이고 나머지는 "더 보기"로 펼친다 (고른 품목은 항상 보이게)
+  const TAB_LIMIT = 9
+  const tabs = moreTabs || allTabs.length <= TAB_LIMIT + 1
+    ? allTabs
+    : [...new Set([...allTabs.slice(0, TAB_LIMIT + 1), curCat])]
   const shown = curCat === '전체' ? items.slice(0, 40) : items.filter(d => d.category === curCat)
   const canSlide = shown.length > 4
 
@@ -310,12 +316,18 @@ export function DealCards({ deals, loading }) {
         )}
       </div>
       {!loading && tabs.length > 1 && (
-        <div className={s.tabs} role="tablist" aria-label="품목" style={{ marginBottom: 16 }}>
+        <div className={`${s.tabs} ${s.tabsWrap}`} role="tablist" aria-label="품목" style={{ marginBottom: 16 }}>
           {tabs.map(t => (
             <button key={t} role="tab" aria-selected={t === curCat} className={t === curCat ? s.tabOn : undefined} onClick={() => setCat(t)}>
               {t}{t !== '전체' && <span className={s.tabNum}>{counts[t]}</span>}
             </button>
           ))}
+          {allTabs.length > TAB_LIMIT + 1 && (
+            <button className={s.tabMore} onClick={() => setMoreTabs(v => !v)} aria-expanded={moreTabs}>
+              {moreTabs ? '접기' : `품목 ${allTabs.length - 1 - TAB_LIMIT}개 더 보기`}
+              <IconChevronDown size={15} stroke={2} style={{ transform: moreTabs ? 'rotate(180deg)' : undefined }} />
+            </button>
+          )}
         </div>
       )}
       <div ref={railRef} className={s.rail} onScroll={updateEdge}
