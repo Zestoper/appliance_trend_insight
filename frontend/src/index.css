@@ -1,25 +1,26 @@
 @import "tailwindcss";
 
 /* ── 디자인 토큰 ─────────────────────────────────────────────
-   안드로이드 앱(gajeon-app res/values/colors.xml · values-night)과 같은 이름 · 같은 값.
+   2026-12 네이비 + 하늘색으로 변경 (메인 개편과 같은 색 · 폰트 Pretendard).
+   이름은 안드로이드 앱(gajeon-app res/values/colors.xml)과 같다.
    색을 새로 쓸 때는 아래 변수만 쓴다 (#색상 · rgba 직접 쓰지 않기).
    반지름 8 · 16 · 28px · 그림자 없음 · 카드는 line 테두리로 구분. */
 :root {
-  --brand: #C2410C;
-  --brand-pressed: #9A3412;
+  --brand: #1E3A5F;
+  --brand-pressed: #0F2540;
   --on-brand: #FFFFFF;
-  --brand-container: #FFF1E7;
-  --on-brand-container: #7C2D12;
+  --brand-container: #E3F1FB;
+  --on-brand-container: #1E3A5F;
 
-  --page: #FAFAF9;
+  --page: #F6F9FC;
   --card: #FFFFFF;
-  --sunken: #F3F2F0;
-  --line: #E7E5E4;
-  --line-strong: #8C857F;
+  --sunken: #EEF3F8;
+  --line: #E2E8F0;
+  --line-strong: #94A3B8;
 
-  --ink: #1C1917;
-  --ink-2: #57534E;
-  --ink-3: #736C66;
+  --ink: #0F2540;
+  --ink-2: #475569;
+  --ink-3: #64748B;
 
   --verdict-best: #15803D;
   --verdict-good: #1D4ED8;
@@ -30,21 +31,23 @@
   --on-warn-container: #92400E;
   --warn: #B45309;
 
+  --header-h: 64px;   /* 공통 헤더 높이 */
+  --sky: #7CC4F0;     /* 강조 하늘색 (메인 개편 색) */
   --radius-s: 8px;
   --radius-m: 16px;
   --radius-l: 28px;
-  --font: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
+  --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
 
   color-scheme: light;
 }
 
 /* 다크 모드: 검정 대신 어두운 네이비 */
 [data-theme="dark"] {
-  --brand: #FB923C;
-  --brand-pressed: #FDBA74;
+  --brand: #7CC4F0;
+  --brand-pressed: #A8D8F5;
   --on-brand: #0B1626;
-  --brand-container: #431407;
-  --on-brand-container: #FED7AA;
+  --brand-container: #1B3050;
+  --on-brand-container: #9FD2F5;
 
   --page: #0B1626;
   --card: #132036;
