@@ -38,6 +38,18 @@ export default function ProductList() {
   const [filterState, setFilterState] = useState({ selectedBrands: [], priceRange: null })
   const [sort, setSort] = useState({ label: '관련도순', api: 'sim', client: null })
   const pageRef = useRef(null)
+  // 제조사 목록용: 관련도 상위 100개 (제조사 칸을 처음 열 때 한 번 받는다 · 서버가 30분 저장해 둔다)
+  const [brandPool, setBrandPool] = useState({ key: '', items: null, loading: false })
+  const poolKey = [category, searchTerm].join('|')
+  function loadBrandPool() {
+    if (brandPool.key === poolKey && (brandPool.items || brandPool.loading)) return
+    setBrandPool({ key: poolKey, items: null, loading: true })
+    const q = [category, searchTerm].filter(Boolean).join(' ')
+    fetch(`${API_BASE}/api/naver/products?query=${encodeURIComponent(q)}&page=1&display=${FILTER_FETCH}&sort=sim&category=${encodeURIComponent(category)}`)
+      .then(r => (r.ok ? r.json() : { items: [] }))
+      .then(d => setBrandPool(p => (p.key === poolKey ? { key: poolKey, items: d.items ?? [], loading: false } : p)))
+      .catch(() => setBrandPool(p => (p.key === poolKey ? { key: poolKey, items: [], loading: false } : p)))
+  }
 
   const { selectedBrands, priceRange } = filterState
   const priceOn = !!priceRange && !(priceRange.min === 0 && priceRange.max === Infinity)
@@ -151,6 +163,9 @@ export default function ProductList() {
 
         <FilterBar
           products={products}
+          brandProducts={brandPool.key === poolKey ? brandPool.items : null}
+          brandLoading={brandPool.key === poolKey && brandPool.loading}
+          onBrandOpen={loadBrandPool}
           category={category}
           onSearchChange={setSearchTerm}
           onFilterChange={setFilterState}
