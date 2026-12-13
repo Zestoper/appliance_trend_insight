@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/home", tags=["home"])
 DEAL_DAYS = 30
 MIN_PRIOR_DAYS = 3      # 오늘 말고 비교할 날이 이만큼은 있어야 하락률을 믿는다
 GRAPH_MIN_DAYS = 7      # 그래프는 기록이 이만큼 쌓인 제품만 그린다
-MIN_DROP_PCT = 3.0      # 이보다 작게 내린 건 "사기 좋은"이라 하지 않는다
+MIN_DROP_PCT = 2.0      # 이보다 작게 내린 건 "사기 좋은"이라 하지 않는다 (30일 최저가는 별도로 넣는다)
 MAX_DROP_PCT = 60.0     # 이보다 크게 내렸으면 잘못 쌓인 가격일 가능성이 커서 뺀다
 FRESH_DAYS = 3          # 지금 가격이 이 날수보다 오래된 제품은 "지금 사기 좋은"에 넣지 않는다
 # 개별 제품 key: 다나와 상품 번호(숫자) · 에누리 상품(enuri:숫자). 품목 평균 가격 줄은 품목 이름이 key라 빠진다

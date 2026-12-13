@@ -282,7 +282,9 @@ async def get_news(
 
 
 @router.get("/api/naver/datalab")
-async def get_datalab(query: str = Query(..., min_length=1)):
+async def get_datalab(query: str = Query(..., min_length=1), phrase: bool = Query(False)):
+    """phrase=True면 검색어를 쪼개지 않고 한 문구로 집계한다 (예: "디오스 오브제컬렉션").
+    기본(False)은 단어별 OR 집계라 "LG전자 디오스"처럼 회사 이름이 섞이면 회사 검색량이 대부분을 차지한다."""
     end_date   = date.today()
     start_date = end_date - timedelta(days=30)
 
@@ -293,9 +295,9 @@ async def get_datalab(query: str = Query(..., min_length=1)):
         "endDate":   end_date.strftime("%Y-%m-%d"),
         "timeUnit":  "date",
         # 단어별로 분리해 OR 집계 (단일 문자열 그대로 넘기면 정확한 문구 검색만 집계됨)
-        "keywordGroups": [{"groupName": query, "keywords": query.split()[:5]}],
+        "keywordGroups": [{"groupName": query, "keywords": [query] if phrase else query.split()[:5]}],
     }
-    cache_key = f"{query}_{start_date}"
+    cache_key = f"{query}_{start_date}{'_p' if phrase else ''}"
     cached = _DL_CACHE.get(cache_key)
     if cached and (datetime.utcnow() - cached["ts"]).total_seconds() < 6 * 3600:
         return {"data": cached["data"]}
