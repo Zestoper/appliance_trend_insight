@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import styles from '../styles/Chat.module.css'
 import { useAuth } from '../context/AuthContext'
@@ -58,7 +58,9 @@ export default function Chat() {
   const { isLoggedIn, user } = useAuth()
   // 소비자 / 시장 분석 대화를 따로 보관한다 (탭을 바꾸면 각자 자기 대화만 보이고 이어진다)
   const [chats, setChats] = useState({ b2c: [], b2b: [] })
-  const [input, setInput] = useState('')
+  // 메인의 AI 상담원 예시 질문을 누르고 오면 입력창에 그 질문을 채워 둔다
+  const location = useLocation()
+  const [input, setInput] = useState(() => location.state?.q ?? '')
   // 어느 탭에서 답변을 기다리는 중인지 (null이면 대기 없음)
   const [loadingTarget, setLoadingTarget] = useState(null)
   const isB2B = user?.user_type === 'b2b' || user?.role === 'admin'

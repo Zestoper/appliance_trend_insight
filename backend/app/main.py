@@ -36,6 +36,7 @@ from app.routers.auth import router as auth_router
 from app.routers.oauth import router as oauth_router
 from app.routers.admin import router as admin_router
 from app.routers.user import router as user_router
+from app.routers.home import router as home_router
 from app.routers.analysis import router as analysis_router
 from app.routers.b2b import router as b2b_router
 
@@ -178,6 +179,7 @@ app.include_router(admin_router)
 app.include_router(user_router)
 app.include_router(analysis_router)
 app.include_router(b2b_router)
+app.include_router(home_router)
 # 결제(토스페이먼츠)는 출시에서 뺐다. 다시 켤 때 app/routers/payments.py를 등록하면 된다
 
 

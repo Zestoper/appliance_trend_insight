@@ -1,0 +1,270 @@
+"""웹 메인 화면용 읽기 전용 API.
+
+- /api/home/deals  : 지금 사기 좋은 가전 — 가격 이력(product_price_history)에서 최근 30일 최저가를 새로 찍었거나
+                     30일 평균보다 많이 내려간 제품. 사진 · 브랜드 · 품목은 다나와 검색 결과 저장소(search_store)에서 찾는다.
+- /api/home/rising : 검색량 급상승 · 인기 — 네이버 데이터랩 일별 검색량으로 최근 7일과 그 전 7일을 비교한다.
+
+화면에는 실제 값만 보여 준다. 값을 구할 수 없는 항목은 비워서 보내고(프런트가 그 칸을 숨긴다) 임의 숫자는 만들지 않는다.
+"""
+import asyncio
+import json
+import logging
+import re
+import time
+from datetime import date, datetime, timedelta
+
+import httpx
+from fastapi import APIRouter
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/api/home", tags=["home"])
+
+# ── 지금 사기 좋은 가전 ──────────────────────────────────────────────────
+DEAL_DAYS = 30
+MIN_PRIOR_DAYS = 3      # 오늘 말고 비교할 날이 이만큼은 있어야 하락률을 믿는다
+GRAPH_MIN_DAYS = 7      # 그래프는 기록이 이만큼 쌓인 제품만 그린다
+MIN_DROP_PCT = 3.0      # 이보다 작게 내린 건 "사기 좋은"이라 하지 않는다
+MAX_DROP_PCT = 60.0     # 이보다 크게 내렸으면 잘못 쌓인 가격일 가능성이 커서 뺀다
+_DEALS_TTL = 30 * 60
+_deals_cache: dict = {}
+
+
+async def _lookup_meta(keys: list[str]) -> dict[str, dict]:
+    """다나와 검색 결과 저장소에서 제품 사진 · 브랜드 · 품목을 찾는다 (없으면 그 칸은 비운다)."""
+    from app.config import CATEGORY_RULES
+    from app.database import fetchall
+    out: dict[str, dict] = {}
+    for key in keys:
+        try:
+            rows = await fetchall(
+                "SELECT query, items FROM search_store WHERE items LIKE %s ORDER BY updated_at DESC LIMIT 3",
+                (f'%"id": "{key}"%',),
+            )
+        except Exception as e:
+            logger.warning("[home] 제품 정보 조회 실패 [%s]: %s", key, e)
+            continue
+        for r in rows:
+            try:
+                items = json.loads(r["items"])
+            except ValueError:
+                continue
+            it = next((i for i in items if str(i.get("id")) == key), None)
+            if not it:
+                continue
+            meta = out.setdefault(key, {})
+            meta.setdefault("image", it.get("image") or None)
+            meta.setdefault("brand", it.get("brand") or None)
+            if r["query"] in CATEGORY_RULES:
+                meta.setdefault("category", r["query"])
+            if meta.get("image") and meta.get("brand") and meta.get("category"):
+                break
+    return out
+
+
+def _pick_deals(rows: list[dict], limit: int) -> list[dict]:
+    by_key: dict[str, dict] = {}
+    for r in rows:
+        k = str(r["product_key"])
+        d = str(r["snapshot_date"])[:10]
+        p = int(r["price"])
+        e = by_key.setdefault(k, {"name": r["product_name"], "days": {}})
+        e["days"][d] = min(p, e["days"].get(d, p))
+        if d >= max(e["days"]):
+            e["name"] = r["product_name"]
+
+    deals = []
+    for k, e in by_key.items():
+        days = sorted(e["days"].items())
+        if len(days) < MIN_PRIOR_DAYS + 1:
+            continue
+        cur_date, cur = days[-1]
+        prior = [p for _, p in days[:-1]]
+        avg_prior = sum(prior) / len(prior)
+        drop_pct = (avg_prior - cur) / avg_prior * 100
+        is_low = cur <= min(prior) and cur < max(prior)
+        if drop_pct > MAX_DROP_PCT or (drop_pct < MIN_DROP_PCT and not is_low):
+            continue
+        deals.append({
+            "product_key": k,
+            "name": e["name"],
+            "price": cur,
+            "drop_pct": round(drop_pct, 1),
+            "below_avg": int(round(avg_prior - cur)),
+            "is_30d_low": is_low,
+            "history_days": len(days),
+            "history": [{"date": d, "price": p} for d, p in days] if len(days) >= GRAPH_MIN_DAYS else [],
+            "price_date": cur_date,
+        })
+    deals.sort(key=lambda x: (x["is_30d_low"], x["drop_pct"]), reverse=True)
+    return deals[:limit]
+
+
+@router.get("/deals")
+async def home_deals(limit: int = 4):
+    limit = max(1, min(limit, 8))
+    hit = _deals_cache.get(limit)
+    if hit and time.time() - hit[0] < _DEALS_TTL:
+        return hit[1]
+    from app.database import fetchall, fetchone
+    since = (date.today() - timedelta(days=DEAL_DAYS)).isoformat()
+    try:
+        # 숫자 product_key = 개별 제품 (품목 평균 가격 줄은 품목 이름이 key라 빠진다)
+        rows = await fetchall(
+            "SELECT product_key, product_name, snapshot_date, MIN(min_price) AS price "
+            "FROM product_price_history "
+            "WHERE snapshot_date >= %s AND min_price > 0 AND product_key ~ '^[0-9]+$' "
+            "GROUP BY product_key, product_name, snapshot_date",
+            (since,),
+        )
+        tracked = await fetchone(
+            "SELECT COUNT(DISTINCT product_key) AS n FROM product_price_history "
+            "WHERE snapshot_date >= %s AND product_key ~ '^[0-9]+$'",
+            (since,),
+        )
+    except Exception as e:
+        logger.warning("[home] 가격 이력 조회 실패: %s", e)
+        return {"items": [], "tracked_products": None, "updated_at": None}
+
+    deals = _pick_deals(rows, limit)
+    meta = await _lookup_meta([d["product_key"] for d in deals])
+    for d in deals:
+        d.update({"image": None, "brand": None, "category": None, **meta.get(d["product_key"], {})})
+    latest = max((d["price_date"] for d in deals), default=None)
+    result = {
+        "items": deals,
+        "tracked_products": int(tracked["n"]) if tracked and tracked.get("n") else None,
+        "updated_at": latest,
+        "sources": "다나와 · 에누리",
+    }
+    _deals_cache[limit] = (time.time(), result)
+    return result
+
+
+# ── 검색량 급상승 · 인기 ─────────────────────────────────────────────────
+RISING_GROUPS = {
+    "생활가전": ["냉장고", "세탁기", "건조기", "에어컨", "공기청정기", "로봇청소기", "식기세척기"],
+    "계절가전": ["가습기", "제습기", "선풍기", "전기히터"],
+    "주방가전": ["에어프라이어", "전기밥솥", "전자레인지", "커피머신", "믹서기", "전기포트"],
+    "영상가전": ["TV", "사운드바", "프로젝터"],
+}
+ANCHOR = "냉장고"        # 데이터랩은 요청마다 최댓값을 100으로 맞춘다 → 모든 요청에 같은 단어를 넣어 기준을 맞춘다
+_RISING_TTL = 6 * 3600
+_RISING_KEY = "home:rising"
+_rising_mem: tuple[float, dict] | None = None
+_rising_lock = asyncio.Lock()
+
+
+async def _datalab_batch(words: list[str], start: date, end: date) -> dict[str, dict[str, float]]:
+    from app.config import NAVER_HEADERS
+    body = {
+        "startDate": start.isoformat(),
+        "endDate": end.isoformat(),
+        "timeUnit": "date",
+        "keywordGroups": [{"groupName": w, "keywords": [w]} for w in words],
+    }
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.post(
+            "https://openapi.naver.com/v1/datalab/search",
+            json=body, headers={**NAVER_HEADERS, "Content-Type": "application/json"},
+        )
+    data = resp.json()
+    if "errorCode" in data:
+        raise RuntimeError(data.get("errorMessage", "datalab error"))
+    return {g["title"]: {d["period"]: float(d["ratio"]) for d in g.get("data", [])} for g in data.get("results", [])}
+
+
+def _rank_rows(stats: dict[str, dict], words: list[str], mode: str) -> list[dict]:
+    """mode=rise: 최근 7일 / 전 7일 상승률 · mode=pop: 최근 7일 검색량(기준 단어로 맞춘 값)."""
+    def score(w, cur_key, prev_key):
+        s = stats[w]
+        if mode == "pop":
+            return s[cur_key]
+        if s[prev_key] < 1:      # 비교 대상이 거의 0이면 상승률을 믿을 수 없다
+            return None
+        return (s[cur_key] - s[prev_key]) / s[prev_key] * 100
+
+    now = [(w, score(w, "w0", "w1")) for w in words if w in stats]
+    before = [(w, score(w, "w1", "w2")) for w in words if w in stats]
+    now = [x for x in now if x[1] is not None and (mode == "pop" or x[1] > 0)]
+    before = [x for x in before if x[1] is not None]
+    now.sort(key=lambda x: x[1], reverse=True)
+    before.sort(key=lambda x: x[1], reverse=True)
+    prev_rank = {w: i + 1 for i, (w, _) in enumerate(before)}
+    rows = []
+    for i, (w, v) in enumerate(now[:5]):
+        rank = i + 1
+        pr = prev_rank.get(w)
+        change = "new" if pr is None or pr > 5 else pr - rank
+        group = next((g for g, ws in RISING_GROUPS.items() if w in ws), None)
+        rows.append({
+            "name": w, "group": group, "rank": rank, "change": change,
+            "pct": round(v) if mode == "rise" else None,
+        })
+    return rows
+
+
+async def _build_rising() -> dict:
+    end = date.today() - timedelta(days=1)          # 오늘 검색량은 아직 덜 쌓였다
+    start = end - timedelta(days=20)                 # 7일씩 세 구간 (지금 · 전 주 · 그 전 주)
+    words = [w for ws in RISING_GROUPS.values() for w in ws if w != ANCHOR]
+    batches = [words[i:i + 4] for i in range(0, len(words), 4)]
+    results = await asyncio.gather(*[_datalab_batch([ANCHOR, *b], start, end) for b in batches],
+                                   return_exceptions=True)
+
+    stats: dict[str, dict] = {}
+    for res in results:
+        if isinstance(res, Exception):
+            logger.warning("[home] 데이터랩 실패: %s", res)
+            continue
+        anchor = res.get(ANCHOR) or {}
+        anchor_sum = sum(anchor.values())
+        if anchor_sum <= 0:
+            continue
+        for w, series in res.items():
+            def week(k):
+                lo = end - timedelta(days=7 * (k + 1) - 1)
+                hi = end - timedelta(days=7 * k)
+                return sum(v for d, v in series.items() if lo.isoformat() <= d <= hi.isoformat())
+            # 인기 비교용: 같은 요청 안의 기준 단어 합으로 나눠 요청끼리 비교할 수 있게 한다
+            scale = 100.0 / anchor_sum
+            stats[w] = {"w0": week(0) * scale, "w1": week(1) * scale, "w2": week(2) * scale}
+
+    if len(stats) < 5:
+        return {}
+    out = {"rise": {}, "pop": {}}
+    groups = {"전체": [w for ws in RISING_GROUPS.values() for w in ws], **RISING_GROUPS}
+    for g, ws in groups.items():
+        out["rise"][g] = _rank_rows(stats, ws, "rise")
+        out["pop"][g] = _rank_rows(stats, ws, "pop")
+    out["groups"] = list(groups)
+    out["period"] = {"start": (end - timedelta(days=6)).isoformat(), "end": end.isoformat()}
+    out["updated_at"] = datetime.now().isoformat(timespec="minutes")
+    out["source"] = "네이버 데이터랩"
+    return out
+
+
+@router.get("/rising")
+async def home_rising():
+    global _rising_mem
+    from app.routers.analysis import _trend_db_load, _trend_db_save
+    if _rising_mem and time.time() - _rising_mem[0] < _RISING_TTL:
+        return _rising_mem[1]
+    async with _rising_lock:
+        if _rising_mem and time.time() - _rising_mem[0] < _RISING_TTL:
+            return _rising_mem[1]
+        saved = await _trend_db_load(_RISING_KEY)
+        if saved and time.time() - saved[0] < _RISING_TTL:
+            _rising_mem = saved
+            return saved[1]
+        try:
+            result = await _build_rising()
+        except Exception as e:
+            logger.warning("[home] 급상승 계산 실패: %s", e)
+            result = {}
+        if result:
+            ts = time.time()
+            _rising_mem = (ts, result)
+            await _trend_db_save(_RISING_KEY, ts, result)
+            return result
+        # 새로 못 만들면 예전 결과라도 (없으면 빈 값 → 화면에서 이 칸을 숨긴다)
+        return saved[1] if saved else {}

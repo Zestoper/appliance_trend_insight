@@ -38,22 +38,23 @@
   color-scheme: light;
 }
 
+/* 다크 모드: 검정 대신 어두운 네이비 */
 [data-theme="dark"] {
   --brand: #FB923C;
   --brand-pressed: #FDBA74;
-  --on-brand: #1C1917;
+  --on-brand: #0B1626;
   --brand-container: #431407;
   --on-brand-container: #FED7AA;
 
-  --page: #121110;
-  --card: #1C1A19;
-  --sunken: #262321;
-  --line: #3A3633;
-  --line-strong: #78716C;
+  --page: #0B1626;
+  --card: #132036;
+  --sunken: #1A2A44;
+  --line: #243650;
+  --line-strong: #5B7393;
 
-  --ink: #F5F5F4;
-  --ink-2: #D6D3D1;
-  --ink-3: #A8A29E;
+  --ink: #F1F6FB;
+  --ink-2: #C9D6E5;
+  --ink-3: #94A8C0;
 
   --verdict-best: #4ADE80;
   --verdict-good: #93C5FD;
