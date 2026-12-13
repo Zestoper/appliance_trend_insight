@@ -480,3 +480,28 @@
   .productGrid { grid-template-columns: repeat(2, 1fr); }
   .chartCard   { padding: 16px; overflow-x: auto; }
 }
+
+/* ── 검색 전: 지금 가격이 내려간 제품 ── */
+.deals { margin-top: 44px; }
+.dealsHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.dealsHead h2 { margin: 0; font-size: 19px; font-weight: 800; color: var(--ink); letter-spacing: -0.4px; }
+.dealsHead span { font-size: 13px; color: var(--ink-3); }
+.dealGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.deal {
+  display: flex; gap: 14px; align-items: flex-start; width: 100%; padding: 14px; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; font: inherit; color: inherit; cursor: pointer;
+}
+.deal:hover { border-color: var(--line-strong); }
+.deal:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.dealImg { width: 72px; height: 72px; flex: none; border-radius: 10px; background: #fff; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--ink-3); }
+.dealImg img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.dealInfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.dealBr { font-size: 12px; color: var(--ink-3); }
+.dealNm { font-size: 14.5px; font-weight: 600; color: var(--ink); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dealPr { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.dealPr em { font-style: normal; font-weight: 700; color: var(--brand); font-size: 14px; }
+.dealPr b { font-size: 16px; font-weight: 800; color: var(--ink); }
+.dealLow { font-size: 12px; color: var(--ink-3); }
+.dealSpark { width: 100%; height: 24px; margin-top: 6px; }
+.dealSrc { display: flex; align-items: center; gap: 5px; margin: 12px 0 0; font-size: 12px; color: var(--ink-3); }
+@media (max-width: 600px) { .dealGrid { grid-template-columns: minmax(0, 1fr); } }
