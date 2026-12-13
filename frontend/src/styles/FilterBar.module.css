@@ -231,3 +231,7 @@
   .filterBtn  { padding: 0 12px; font-size: 12px; }
   .panel      { min-width: 150px; }
 }
+
+/* 제조사가 많아져서 두 줄로 · 길면 패널 안에서 스크롤 */
+.panelBrands { display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); column-gap: 4px; max-height: 340px; overflow-y: auto; }
+.panelBrands .panelEmpty { grid-column: 1 / -1; }

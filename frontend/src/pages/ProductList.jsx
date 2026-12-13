@@ -5,6 +5,7 @@ import FilterBar from '../components/common/FilterBar'
 import TrendBlock from '../components/common/TrendBlock'
 import styles from '../styles/ProductList.module.css'
 import { API_BASE } from '../config'
+import { normalizeBrand } from '../utils/brands'
 import { ArrowLeft, ArrowRight, House, Package } from 'lucide-react'
 
 const PAGE_SIZE = 15
@@ -12,22 +13,7 @@ const PAGE_SIZE = 15
 // → 필터 중에는 한 번에 넉넉히 받아(최대 100개) 거른 뒤 화면에서 15개씩 나눈다
 const FILTER_FETCH = 100
 
-const BRAND_NORMALIZE = {
-  'LG전자': 'LG', '삼성전자': '삼성', '대우전자': '대우',
-  '위니아딤채': '위니아', '위니아만도': '위니아',
-  'Dyson': '다이슨', 'DYSON': '다이슨',
-  'Philips': '필립스', 'PHILIPS': '필립스',
-  'Sony': '소니', 'SONY': '소니',
-  'Bosch': '보쉬', 'BOSCH': '보쉬',
-  'Tefal': '테팔', 'TEFAL': '테팔',
-  'Panasonic': '파나소닉', 'PANASONIC': '파나소닉',
-  'Xiaomi': '샤오미',
-  'Roborock': '로보락', 'ROBOROCK': '로보락',
-  'Ecovacs': '에코백스', 'ECOVACS': '에코백스',
-  'Coway': '코웨이', 'COWAY': '코웨이',
-  'Winix': '위닉스', 'WINIX': '위닉스',
-}
-function normalizeBrand(raw) { return BRAND_NORMALIZE[raw] ?? raw }
+
 
 const VALID_APPLIANCE_TERMS = [
   '에어컨', '냉장고', '세탁기', '건조기', '공기청정기', '로봇청소기', '식기세척기',
