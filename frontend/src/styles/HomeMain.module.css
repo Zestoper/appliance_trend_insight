@@ -66,6 +66,9 @@
 .searchIn { flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 18px; color: var(--accent-ink); }
 .searchIn input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; font-size: 17px; color: var(--ink); height: 60px; }
 .searchIn input::placeholder { color: var(--g2); }
+/* 검색창 안 입력칸에는 따로 포커스 테두리를 그리지 않는다 (검색창 전체 테두리가 이미 있음) */
+.page .searchIn input:focus, .page .searchIn input:focus-visible { outline: none; }
+.search:focus-within { box-shadow: 0 0 0 4px var(--sky-l), 0 10px 30px rgba(30, 58, 95, 0.08); }
 .searchGo { background: var(--navy) !important; color: #fff !important; font-size: 17px; font-weight: 600; padding: 0 32px; flex: none; }
 .searchErr { margin-top: 10px; font-size: 14px; color: #D14343; }
 :global([data-theme="dark"]) .searchErr { color: #FF9C9C; }
