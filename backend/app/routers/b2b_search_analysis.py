@@ -606,11 +606,19 @@ async def fetch_product_price_items(query: str) -> list[dict]:
     ]
 
 
+def _picked_mall(link: str) -> str:
+    return "에누리 최저가" if "enuri" in (link or "") else "다나와 최저가" if "danawa" in (link or "") else "목록 최저가"
+
+
 async def build_price_block(q: str, model: str | None, product_key: str, detected_category: str | None,
-                            product_items: list[dict], danawa_result: dict | None, slope: float, today: date):
+                            product_items: list[dict], danawa_result: dict | None, slope: float, today: date,
+                            picked_price: int | None = None, picked_link: str = ""):
     """현재가 · 역대 평균 · 매입 신호(buy · wait · avoid)를 계산하고 오늘 가격을 이력에 저장한다.
     검색 분석 화면과 매일 가격 알림 확인이 이 함수 하나를 같이 써서 화면마다 결론이 달라지지 않는다.
     slope는 관심도(검색량) 추세 기울기 — 매일 확인에서는 마지막 분석 때 값을 쓴다.
+    picked_price · picked_link: 사용자가 목록에서 고른 상품의 가격 · 링크 (검색 분석 화면만 보낸다).
+      모델명으로 다시 검색하면 세트 상품 · 다른 구성이 잡혀 목록 가격과 크게 달라질 수 있어서
+      (RM70F90R2W: 목록 160만원인데 분석은 세트 상품 380만원) 고른 상품 가격을 기준으로 삼는다.
     돌려주는 값: (price_block 또는 None, 정리된 product_items, 대표 이미지, 브랜드)"""
     from app.database import fetchall, execute as db_exec
     # ── 제품 단위 가격 인텔리전스 (#1 기본정보, #4 가격변동, #5 가격적정성의 토대) ──
@@ -618,7 +626,13 @@ async def build_price_block(q: str, model: str | None, product_key: str, detecte
     # 기준가: 다나와 상품 페이지의 대표 최저가 → 없으면 주간 최저가 이력의 마지막 값
     danawa_lowest = (danawa_result or {}).get("lowest_price")
     danawa_ref_price = danawa_lowest or (max(_danawa_hist, key=lambda h: h["period"])["price"] if _danawa_hist else None)
-    product_items = _clean_product_items(product_items, detected_category, danawa_ref_price)
+    if picked_price and danawa_ref_price and not (0.67 <= danawa_ref_price / picked_price <= 1.5):
+        # 다나와에서 찾은 상품이 고른 상품과 가격대가 전혀 다르면 다른 상품(세트 · 다른 구성)으로 보고 쓰지 않는다
+        logger.info("[search-analysis] 다나와 가격 %s원이 고른 상품 %s원과 달라 무시 [%s]", danawa_ref_price, picked_price, q[:40])
+        danawa_result, danawa_lowest, danawa_ref_price = None, None, None
+    product_items = _clean_product_items(product_items, detected_category, danawa_ref_price or picked_price)
+    if picked_price and not product_items:
+        product_items = [{"mall": _picked_mall(picked_link), "brand": "", "title": q, "price": picked_price, "image": "", "link": picked_link}]
     price_block = None
     product_image = None
     product_brand = None
@@ -627,9 +641,9 @@ async def build_price_block(q: str, model: str | None, product_key: str, detecte
         med = prices[len(prices) // 2]
         # 예전엔 중앙값의 0.2~5배까지 받아서 부품 · 다른 모델(70만원)이나 묶음 상품(286만원)이 섞였다
         # → 다나와 최근 가격이 있으면 그 기준 0.6~1.6배 · 없으면 중앙값 기준 0.5~2배만 쓴다
-        ref = danawa_ref_price or med
+        ref = danawa_ref_price or picked_price or med
         # 0.5배는 휘센 냉난방기의 69.8만원(다나와 137만원의 0.51배)이 통과해 '평균 대비 -50%'가 됐다 → 0.6배
-        lo_k, hi_k = (0.6, 1.6) if danawa_ref_price else (0.5, 2.0)
+        lo_k, hi_k = (0.6, 1.6) if (danawa_ref_price or picked_price) else (0.5, 2.0)
         # 다나와 대표 최저가는 이 모델의 모든 쇼핑몰 중 최저가다 → 그보다 10% 넘게 싼 상품은 다른 상품이거나 조건부 특가
         # (LG T876MEE1H1: 대표가 약 183만 · 이력 210만대인데 116만원 상품이 현재가로 잡혀 '평균 대비 -44% 저렴'이 됐다)
         if danawa_lowest:
@@ -641,6 +655,9 @@ async def build_price_block(q: str, model: str | None, product_key: str, detecte
             filt = [{"mall": "다나와 최저가", "brand": (danawa_result or {}).get("maker") or "", "title": q,
                      "price": danawa_lowest, "image": "",
                      "link": f"https://prod.danawa.com/info/?pcode={_pc}" if _pc else ""}]
+        if not filt and picked_price:
+            # 모델명 검색 결과에 고른 상품 가격대가 없으면 목록에서 고른 가격을 그대로 현재가로 쓴다
+            filt = [{"mall": _picked_mall(picked_link), "brand": "", "title": q, "price": picked_price, "image": "", "link": picked_link}]
         if filt:
             fp = sorted(it["price"] for it in filt)
             # 평균가는 튀는 값에 끌려가지 않게 중앙값으로 저장한다
@@ -821,9 +838,11 @@ async def get_search_analysis(
     q: str = Query(..., min_length=1),
     hint: str = Query("", description="상품 목록 선택 전, 사용자가 원래 입력한 검색어 — 정확한 상품명에는 카테고리 단어가 없는 경우가 많아 보조 힌트로 사용"),
     force: bool = Query(False, description="true면 캐시를 무시하고 가격·리뷰·AI 리포트를 전부 새로 가져온다 ('업데이트' 버튼용)"),
+    price: int = Query(0, ge=0, description="목록에서 고른 상품의 가격 — 현재가 기준 (세트 · 다른 구성 가격이 잡히지 않게)"),
+    link: str = Query("", max_length=500, description="목록에서 고른 상품 링크"),
     payload: dict = Depends(require_b2b),
 ):
-    result = await _search_analysis(q, hint, force)
+    result = await _search_analysis(q, hint, force, price or None, link)
     # 분석 결과는 회원 모두가 같이 쓰는 캐시라 회원별 값(가격 알림 등록 여부)은 복사본에만 붙인다
     if result.get("unsupported"):
         return result
@@ -837,7 +856,7 @@ async def get_search_analysis(
     return {**result, "alert_id": aid}
 
 
-async def _search_analysis(q: str, hint: str, force: bool):
+async def _search_analysis(q: str, hint: str, force: bool, picked_price: int | None = None, picked_link: str = ""):
     from app.database import fetchall, execute as db_exec
 
     today = date.today()
@@ -863,7 +882,7 @@ async def _search_analysis(q: str, hint: str, force: bool):
             "message": "이 상품의 카테고리는 아직 지원하지 않습니다. 이 도구는 냉장고·세탁기·에어컨·건조기 등 가전제품 분석에 특화되어 있어, 스마트폰 등 다른 상품군은 정확한 분석을 제공할 수 없습니다.",
         }
 
-    _ck = f"search-analysis:{_CACHE_VER}:v2:{q}"
+    _ck = f"search-analysis:{_CACHE_VER}:v2:{q}:{picked_price or 0}"
     _cached = _GROQ_CACHE.get(_ck)
     if not force and _cached and _time.time() < _cached[0]:
         return _cached[1]
@@ -1170,9 +1189,17 @@ async def _search_analysis(q: str, hint: str, force: bool):
         direction = "상승" if sales_slope > 0 else ("하락" if sales_slope < 0 else "보합")
         sales_reason = f"최근 판매(쇼핑 클릭) 추세는 {direction}세입니다."
 
+    # 다나와에서 찾은 상품이 목록에서 고른 상품과 가격대가 전혀 다르면 (세트 · 다른 구성) 출시일 · 이력도 쓰지 않는다
+    if picked_price and danawa_result:
+        _h = danawa_result.get("history") or []
+        _ref = danawa_result.get("lowest_price") or (max(_h, key=lambda h: h["period"])["price"] if _h else None)
+        if _ref and not (0.67 <= _ref / picked_price <= 1.5):
+            danawa_result = None
+
     # ── 제품 단위 가격 인텔리전스 (#1 기본정보, #4 가격변동, #5 가격적정성의 토대) ── → build_price_block
     price_block, product_items, product_image, product_brand = await build_price_block(
         q, model, product_key, detected_category, product_items, danawa_result, slope, today,
+        picked_price=picked_price, picked_link=picked_link,
     )
     if price_block:
         try:
