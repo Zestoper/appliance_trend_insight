@@ -5,6 +5,8 @@ import { useTheme } from '../../context/ThemeContext'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { ArrowRight, ChevronDown, Moon, ShieldCheck, Sun } from 'lucide-react'
+import { IconHeadset } from '@tabler/icons-react'
+import { ALL_APPLIANCE_TERMS, PRODUCT_CATEGORIES } from '../../utils/applianceTerms'
 
 const SERVICE_ITEMS = [
   {
@@ -44,48 +46,13 @@ const SERVICE_ITEMS = [
     ),
   },
   {
-    label: 'AI 트렌드 분석',
-    desc: 'RAG 기반 가전 트렌드 리포트 생성',
+    label: 'AI 상담원',
+    desc: '가전 구매 · 트렌드 질문에 답해 드려요',
     path: '/chat',
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-      </svg>
-    ),
+    icon: <IconHeadset size={20} stroke={1.8} />,
   },
 ]
 
-
-const _ALL_APPLIANCE_TERMS = [
-  '에어컨', '냉장고', '세탁기', '건조기', '공기청정기', '로봇청소기', '식기세척기',
-  'TV', '텔레비전', '에어프라이어', '전기밥솥', '밥솥', '전자레인지', '커피머신',
-  '믹서기', '전기포트', '사운드바', '스피커', '프로젝터', '가습기', '제습기',
-  '선풍기', '히터', '전기히터', '헤어드라이어', '청소기', '냉난방기', '세탁건조기',
-  '인덕션', '전기레인지', '오븐', '스타일러', '의류관리기', '정수기', '제빙기',
-]
-
-const PRODUCT_CATEGORIES = [
-  {
-    name: '생활가전',
-    items: ['냉장고', '세탁기', '건조기', '에어컨', '공기청정기', '로봇청소기', '식기세척기'],
-  },
-  {
-    name: '주방가전',
-    items: ['에어프라이어', '전기밥솥', '전자레인지', '커피머신', '믹서기', '전기포트'],
-  },
-  {
-    name: '영상/음향',
-    items: ['TV', '사운드바', '블루투스 스피커', '프로젝터'],
-  },
-  {
-    name: '계절가전',
-    items: ['가습기', '제습기', '선풍기', '전기히터'],
-  },
-  {
-    name: '개인가전',
-    items: ['헤어드라이어', '헤어스타일러'],
-  },
-]
 
 export default function Navbar() {
   const navigate = useNavigate()
@@ -190,7 +157,7 @@ export default function Navbar() {
     if (e.key === 'Enter') {
       const q = searchInputRef.current?.value.trim()
       if (!q) return
-      const isAppliance = _ALL_APPLIANCE_TERMS.some(t => q.includes(t) || t.includes(q))
+      const isAppliance = ALL_APPLIANCE_TERMS.some(t => q.includes(t) || t.includes(q))
       if (!isAppliance) {
         setSearchError('가전제품 키워드를 입력해주세요 (예: 에어컨, 냉장고)')
         return

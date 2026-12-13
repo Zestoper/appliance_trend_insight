@@ -161,6 +161,14 @@ async def analyze(
     from app.services.agent_answer import is_confident, answer_agent
     cond = parse_query(query, context)
 
+    # 가전 · 가전무쌍 이용 방법과 무관한 질문은 LLM을 부르기 전에 막는다
+    from app.services.topic_guard import BLOCK_MESSAGE, is_allowed
+    if not await is_allowed(query, cond, context):
+        return {
+            "query": query, "target": target, "report": BLOCK_MESSAGE,
+            "sources": [], "conditions": context or {}, "answered_by": "guard",
+        }
+
     # 하이브리드: 확실한 질문은 키워드 경로(템플릿·캐시, LLM 0회),
     # 애매한 질문은 LLM이 해석 → 내 데이터 조회 → 답변. LLM이 실패하면 키워드 경로로 돌아간다.
     result = None

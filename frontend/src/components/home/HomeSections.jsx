@@ -1,0 +1,383 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  IconAirConditioning, IconArrowUpRight, IconBell, IconBellRinging, IconCategory, IconChartLine,
+  IconChevronRight, IconClock, IconDatabase, IconDeviceTv, IconFileAnalytics, IconFridge, IconHeadset,
+  IconInfoCircle, IconMessageCheck, IconMicrowave, IconReceipt2, IconSearch, IconWashDry,
+  IconWashMachine, IconWind, IconX,
+} from '@tabler/icons-react'
+import { PRODUCT_CATEGORIES, isApplianceQuery } from '../../utils/applianceTerms'
+import s from '../../styles/HomeMain.module.css'
+
+const won = n => `${Number(n).toLocaleString('ko-KR')}원`
+const kDate = iso => {
+  if (!iso) return ''
+  const [, m, d] = iso.slice(0, 10).split('-')
+  return `${Number(m)}월 ${Number(d)}일`
+}
+
+/* ── 검색 영역 ─────────────────────────────────────────────── */
+export function HomeHero({ popular, trackedProducts }) {
+  const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  const [err, setErr] = useState('')
+
+  function go(text) {
+    const v = (text ?? q).trim()
+    if (!v) return
+    if (!isApplianceQuery(v)) {
+      setErr('가전제품 키워드를 입력해주세요 (예: 에어컨, 냉장고)')
+      return
+    }
+    setErr('')
+    navigate(`/products/${encodeURIComponent(v)}`)
+  }
+
+  return (
+    <section className={s.hero}>
+      <div className={s.wrap}>
+        <h1>사기 전에<br /><span>가격 흐름</span>부터 확인하세요</h1>
+        <p className={s.heroSub}>모델명이나 품목을 검색하면 최저가 · 검색량 · 실사용 후기를 한 번에 보여드려요</p>
+        <form className={s.search} role="search" onSubmit={e => { e.preventDefault(); go() }}>
+          <label className={s.searchIn}>
+            <IconSearch size={22} stroke={2} aria-hidden="true" />
+            <input
+              value={q}
+              onChange={e => { setQ(e.target.value); setErr('') }}
+              placeholder="예: 비스포크 냉장고 · 에어컨 18평 · 로봇청소기"
+              aria-label="가전 검색"
+            />
+          </label>
+          <button type="submit" className={s.searchGo}>검색</button>
+        </form>
+        {err && <p className={s.searchErr} role="alert">{err}</p>}
+        {/* 인기 검색어: 네이버 데이터랩 최근 7일 검색량 상위 품목 (데이터가 없으면 줄을 숨긴다) */}
+        {popular.length > 0 && (
+          <div className={s.tags}>
+            <span className={s.tagsLabel}>인기 검색</span>
+            {popular.map(p => <button key={p} className={s.tag} onClick={() => go(p)}>{p}</button>)}
+          </div>
+        )}
+        <div className={s.stats}>
+          {trackedProducts != null && (
+            <div><b>{trackedProducts.toLocaleString('ko-KR')}개</b>최근 30일 가격 추적 제품</div>
+          )}
+          <div><b>매일</b>가격 · 검색량 갱신</div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ── 카테고리 ──────────────────────────────────────────────── */
+const CATS = [
+  { name: '냉장고', Icon: IconFridge },
+  { name: '에어컨', Icon: IconAirConditioning },
+  { name: '세탁기', Icon: IconWashMachine },
+  { name: '건조기', Icon: IconWashDry },
+  { name: 'TV', Icon: IconDeviceTv },
+  { name: '제습기', Icon: IconWind },
+  { name: '주방가전', Icon: IconMicrowave, group: '주방가전' },
+  { name: '전체', Icon: IconCategory, group: 'all' },
+]
+
+export function CategoryRow() {
+  const navigate = useNavigate()
+  const [sheet, setSheet] = useState(null)   // '주방가전' | 'all' | null
+  const groups = sheet === 'all' ? PRODUCT_CATEGORIES : PRODUCT_CATEGORIES.filter(g => g.name === sheet)
+
+  useEffect(() => {
+    if (!sheet) return
+    const onKey = e => e.key === 'Escape' && setSheet(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sheet])
+
+  return (
+    <>
+      <nav className={s.cats} aria-label="카테고리">
+        {CATS.map(({ name, Icon, group }) => (
+          group ? (
+            <button key={name} className={s.cat} onClick={() => setSheet(group)}>
+              <span className={s.catIcon}><Icon size={28} stroke={1.6} /></span>{name}
+            </button>
+          ) : (
+            <Link key={name} to={`/products/${encodeURIComponent(name)}`} className={s.cat}>
+              <span className={s.catIcon}><Icon size={28} stroke={1.6} /></span>{name}
+            </Link>
+          )
+        ))}
+      </nav>
+      {sheet && (
+        <div className={s.sheetBack} onClick={() => setSheet(null)}>
+          <div className={s.sheet} role="dialog" aria-modal="true" aria-label="카테고리 선택" onClick={e => e.stopPropagation()}>
+            <div className={s.sheetHead}>
+              <h3>{sheet === 'all' ? '전체 카테고리' : sheet}</h3>
+              <button className={s.iconBtn} onClick={() => setSheet(null)} aria-label="닫기"><IconX size={22} /></button>
+            </div>
+            {groups.map(g => (
+              <div key={g.name} className={s.sheetGroup}>
+                {sheet === 'all' && <h4>{g.name}</h4>}
+                <div className={s.sheetItems}>
+                  {g.items.map(it => (
+                    <button key={it} onClick={() => navigate(`/products/${encodeURIComponent(it)}`)}>{it}</button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+/* ── 공통: 기준 설명 ⓘ ──────────────────────────────────────── */
+function Info({ label, children }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const close = e => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [open])
+  return (
+    <span className={s.info} ref={ref}>
+      <button className={s.infoBtn} onClick={() => setOpen(o => !o)} aria-label={label} aria-expanded={open}>
+        <IconInfoCircle size={18} stroke={1.8} />
+      </button>
+      {open && <span className={s.tip} role="tooltip">{children}</span>}
+    </span>
+  )
+}
+
+/* ── 지금 사기 좋은 가전 ───────────────────────────────────── */
+function Spark({ history }) {
+  if (!history?.length) return null
+  const ps = history.map(h => h.price)
+  const lo = Math.min(...ps), hi = Math.max(...ps)
+  const pts = ps.map((p, i) => {
+    const x = (i / (ps.length - 1)) * 200
+    const y = hi === lo ? 14 : 3 + (1 - (p - lo) / (hi - lo)) * 22
+    return `${x.toFixed(1)},${y.toFixed(1)}`
+  }).join(' ')
+  return (
+    <svg className={s.spark} viewBox="0 0 200 28" preserveAspectRatio="none" aria-label="30일 가격 흐름">
+      <polyline points={pts} fill="none" stroke="var(--sky-t)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+export function DealCards({ deals, loading }) {
+  const navigate = useNavigate()
+  if (!loading && !deals?.items?.length) return null   // 실제 데이터가 없으면 섹션을 숨긴다
+
+  const open = (d, openAlert = false) => navigate(`/report/${d.product_key}`, {
+    state: {
+      product: { id: d.product_key, title: d.name, brand: d.brand || '', price: d.price, image: d.image || '' },
+      category: d.category || '제품',
+      openAlert,
+    },
+  })
+
+  return (
+    <section className={s.section}>
+      <div className={s.sh}>
+        <h2>지금 사기 좋은 가전<small>30일 가격 기준</small>
+          <Info label="선정 기준">
+            최근 30일 안에 최저가를 새로 찍었거나 30일 평균보다 3% 넘게 내려간 제품을 골라요.
+            가격 기록이 7일보다 짧은 제품은 그래프 없이 보여드려요.
+          </Info>
+        </h2>
+      </div>
+      <div className={s.grid4}>
+        {loading
+          ? [0, 1, 2, 3].map(i => <div key={i} className={s.skel} />)
+          : deals.items.map(d => (
+            <div key={d.product_key} className={s.card} role="link" tabIndex={0}
+              onClick={() => open(d)} onKeyDown={e => e.key === 'Enter' && open(d)}>
+              <div className={s.cardImg}>
+                {d.image ? <img src={d.image} alt="" loading="lazy" /> : <IconCategory size={48} stroke={1.2} />}
+                {d.is_30d_low && <span className={s.badge}>30일 최저가</span>}
+                <button className={s.bell} aria-label={`${d.name} 가격 알림 받기`}
+                  onClick={e => { e.stopPropagation(); open(d, true) }}>
+                  <IconBell size={18} stroke={1.8} />
+                </button>
+              </div>
+              {(d.brand || d.category) && <div className={s.cardBr}>{[d.brand, d.category].filter(Boolean).join(' · ')}</div>}
+              <div className={s.cardNm}>{d.name}</div>
+              <div className={s.cardPr}>
+                <span className={s.cardDrop}>-{Math.round(d.drop_pct)}%</span>
+                <b>{won(d.price)}</b>
+              </div>
+              <div className={s.cardLow}>
+                {d.is_30d_low ? '30일 중 최저가' : `30일 평균보다 ${won(d.below_avg)} 낮음`}
+                {!d.history.length && ` · 가격 기록 ${d.history_days}일`}
+              </div>
+              <Spark history={d.history} />
+            </div>
+          ))}
+      </div>
+      {!loading && deals.updated_at && (
+        <p className={s.src}><IconDatabase size={15} stroke={1.8} />{deals.sources} 판매처 가격 · {kDate(deals.updated_at)} 기준</p>
+      )}
+    </section>
+  )
+}
+
+/* ── 검색량 급상승 ─────────────────────────────────────────── */
+function Move({ change }) {
+  if (change === 'new') return <span className={`${s.mv} ${s.mvNew}`}>NEW</span>
+  if (change > 0) return <span className={`${s.mv} ${s.mvUp}`}>▲{change}</span>
+  if (change < 0) return <span className={`${s.mv} ${s.mvDown}`}>▼{-change}</span>
+  return <span className={s.mv} aria-label="변동 없음">–</span>
+}
+
+export function RisingBox({ rising }) {
+  const navigate = useNavigate()
+  const [mode, setMode] = useState('rise')
+  const [tab, setTab] = useState('전체')
+  if (!rising?.groups) return null
+  const tabs = rising.groups.filter(g => (rising[mode]?.[g] || []).length > 0)
+  const curTab = tabs.includes(tab) ? tab : tabs[0]
+  const rows = rising[mode]?.[curTab] || []
+
+  return (
+    <div className={s.box}>
+      <div className={s.sh} style={{ marginBottom: 12 }}>
+        <h2>검색량 {mode === 'rise' ? '급상승' : '인기'}<small>최근 7일</small>
+          <Info label="순위 기준">
+            네이버 데이터랩 검색량으로 {kDate(rising.period?.start)}~{kDate(rising.period?.end)}을 계산해요.
+            급상승은 그 전 7일 대비 늘어난 비율 · 인기는 검색량 순서이고 ▲▼는 지난주 순위와 비교한 변화예요.
+          </Info>
+        </h2>
+        <Link to="/trend" className={s.more}>트렌드 보기 <IconChevronRight size={16} /></Link>
+      </div>
+      <div className={s.ctrl}>
+        <div className={s.pill} role="tablist" aria-label="순위 종류">
+          {[['rise', '급상승'], ['pop', '인기']].map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={mode === k} className={mode === k ? s.pillOn : undefined} onClick={() => setMode(k)}>{l}</button>
+          ))}
+        </div>
+        <span className={s.when}><IconClock size={14} stroke={1.8} />{kDate(rising.period?.end)}까지 · {rising.source}</span>
+      </div>
+      <div className={s.tabs} role="tablist" aria-label="품목 묶음">
+        {tabs.map(t => (
+          <button key={t} role="tab" aria-selected={t === curTab} className={t === curTab ? s.tabOn : undefined} onClick={() => setTab(t)}>{t}</button>
+        ))}
+      </div>
+      <ul className={s.rank}>
+        {rows.map(r => (
+          <li key={r.name}>
+            <button className={s.rankRow} onClick={() => navigate(`/products/${encodeURIComponent(r.name)}`)}>
+              <span className={s.rankN}>{r.rank}</span>
+              <Move change={r.change} />
+              <span className={s.rankT}>{r.name}</span>
+              {r.group && <span className={s.rankC}>{r.group}</span>}
+              {mode === 'rise' && <span className={s.rankUp}><IconArrowUpRight size={15} stroke={2} />{r.pct}%</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/* ── 가격 알림 안내 (권한마다 다르게) ───────────────────────── */
+export function AlertCard({ isLoggedIn, business, name, alerts, summary }) {
+  const navigate = useNavigate()
+  if (!isLoggedIn) {
+    return (
+      <div className={s.alert}>
+        <h3>원하는 가격이 되면<br />바로 알려드려요</h3>
+        <p>목표 가격을 정해 두면 그 가격에 도달하거나 30일 최저가가 갱신될 때 알림을 보내드려요.</p>
+        <button className={s.alertCta} onClick={() => navigate('/login')}>로그인하고 알림 설정하기</button>
+      </div>
+    )
+  }
+  const first = alerts?.[0]
+  const count = summary?.alerts?.count ?? alerts?.length
+  const limit = summary?.alerts?.limit
+  return (
+    <div className={s.alert}>
+      <h3>{name ? `${name}님의 ` : ''}가격 알림</h3>
+      <p>
+        목표가에 도달하거나 30일 최저가가 갱신되면 바로 알려드려요.
+        {count != null && ` 지금 ${count}개 등록됨${limit ? ` · 최대 ${limit}개` : ''}`}
+      </p>
+      {first ? (
+        <div className={s.alertRow}>
+          <IconBellRinging size={22} stroke={1.8} />
+          <div>
+            <b>{first.product_name}</b>
+            {first.target_price ? ` · 목표가 ${won(first.target_price)}` : ''}
+            {first.min_price ? <><br />지금 최저가 {won(first.min_price)}
+              {first.target_price && first.min_price > first.target_price ? ` · ${won(first.min_price - first.target_price)} 남음` : ''}</> : null}
+          </div>
+        </div>
+      ) : (
+        <div className={s.alertRow}><IconBell size={22} stroke={1.8} /><div>아직 등록한 알림이 없어요. 제품 화면에서 종 버튼을 눌러 등록해 보세요.</div></div>
+      )}
+      <button className={s.alertCta} onClick={() => navigate('/mypage')}>
+        {business ? '알림 관리하기' : '가격 알림 관리하기'}
+      </button>
+    </div>
+  )
+}
+
+/* ── 이렇게 분석해요 ───────────────────────────────────────── */
+const STEPS = [
+  { Icon: IconReceipt2, t: '판매처 가격', d: '여러 판매처의 가격을 모아 지금 최저가와 30일 흐름을 보여드려요', src: '다나와 · 에누리' },
+  { Icon: IconChartLine, t: '검색량 추이', d: '사람들이 지금 얼마나 찾는지 주 단위로 보여드려요', src: '네이버 데이터랩' },
+  { Icon: IconMessageCheck, t: '실사용 후기', d: '블로그 광고 글을 걸러 낸 실제 사용자 후기만 모아드려요', src: '네이버 블로그' },
+  { Icon: IconFileAnalytics, t: 'AI 리포트', d: '모은 데이터를 근거로 장단점과 구매 포인트를 정리해드려요', src: '위 3가지 데이터' },
+]
+export function AnalysisSteps() {
+  return (
+    <section className={s.section}>
+      <div className={s.sh}><h2>이렇게 분석해요</h2></div>
+      <div className={s.steps}>
+        {STEPS.map(({ Icon, t, d, src }) => (
+          <div key={t} className={s.step}>
+            <Icon size={26} stroke={1.7} />
+            <h4>{t}</h4>
+            <p>{d}</p>
+            <div className={s.stepSrc}>출처 · {src}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/* ── AI 상담원 ─────────────────────────────────────────────── */
+const AI_QUESTIONS = ['원룸 제습기 추천', '18평 에어컨 몇 평형?']
+export function AiBanner() {
+  const navigate = useNavigate()
+  return (
+    <div className={s.ai}>
+      <div className={s.aiAv}><IconHeadset size={28} stroke={1.7} /></div>
+      <div><h3>AI 상담원</h3><p>우리 집에 맞는 가전을 물어보세요</p></div>
+      <div className={s.aiQ}>
+        {AI_QUESTIONS.map(q => <button key={q} onClick={() => navigate('/chat', { state: { q } })}>{q}</button>)}
+      </div>
+      <button className={s.aiGo} onClick={() => navigate('/chat')}>상담 시작</button>
+    </div>
+  )
+}
+
+/* ── 푸터 ──────────────────────────────────────────────────── */
+export function HomeFooter() {
+  return (
+    <footer className={s.footer}>
+      <div className={s.wrap}>
+        <div><b>가전무쌍</b><br />가전 가격 · 트렌드 인사이트</div>
+        <div className={s.footLinks}>
+          <Link to="/terms">이용약관</Link> · <Link to="/privacy">개인정보처리방침</Link> ·
+          <span>문의 <a href="mailto:gajeonmussang@gmail.com">gajeonmussang@gmail.com</a></span>
+        </div>
+      </div>
+    </footer>
+  )
+}

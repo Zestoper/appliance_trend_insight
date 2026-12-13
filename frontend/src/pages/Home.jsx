@@ -1,24 +1,68 @@
-import Navbar from '../components/common/Navbar'
-import Hero from '../components/sections/Hero'
-import DataSources from '../components/sections/DataSources'
-import ReportPreview from '../components/sections/ReportPreview'
-import styles from '../styles/Home.module.css'
+import { useEffect, useState } from 'react'
+import 'pretendard/dist/web/static/pretendard-dynamic-subset.css'
+import { API_BASE } from '../config'
+import { useAuth } from '../context/AuthContext'
+import HomeHeader from '../components/home/HomeHeader'
+import { isActiveBusiness } from '../utils/role'
+import {
+  AiBanner, AlertCard, AnalysisSteps, CategoryRow, DealCards, HomeFooter, HomeHero, RisingBox,
+} from '../components/home/HomeSections'
+import s from '../styles/HomeMain.module.css'
+
+// 메인에 보이는 숫자 · 상품 · 순위는 모두 서버의 실제 데이터다. 못 받아 온 칸은 숨긴다 (예시 값으로 채우지 않는다).
+const getJson = (url, opts) => fetch(url, opts).then(r => (r.ok ? r.json() : null)).catch(() => null)
 
 export default function Home() {
+  const { isLoggedIn, token, user } = useAuth()
+  const [deals, setDeals] = useState(null)
+  const [dealsLoading, setDealsLoading] = useState(true)
+  const [rising, setRising] = useState(null)
+  // 로그인한 사람의 알림 · 요약 (어느 토큰으로 받은 값인지 같이 둬서 로그아웃하면 바로 안 보이게 한다)
+  const [mine, setMine] = useState({ token: null, alerts: null, summary: null })
+
+  useEffect(() => {
+    getJson(`${API_BASE}/api/home/deals?limit=4`).then(d => { setDeals(d); setDealsLoading(false) })
+    getJson(`${API_BASE}/api/home/rising`).then(setRising)
+  }, [])
+
+  useEffect(() => {
+    if (!isLoggedIn || !token) return
+    const headers = { Authorization: `Bearer ${token}` }
+    Promise.all([
+      getJson(`${API_BASE}/api/user/alerts`, { headers }),
+      getJson(`${API_BASE}/api/user/summary`, { headers }),
+    ]).then(([a, sm]) => setMine({ token, alerts: a?.alerts || [], summary: sm }))
+  }, [isLoggedIn, token])
+  const current = isLoggedIn && mine.token === token
+  const myAlerts = current ? mine.alerts : null
+  const summary = current ? mine.summary : null
+
+  const popular = (rising?.pop?.['전체'] || []).map(r => r.name)
+  const business = isActiveBusiness(user)
+
   return (
-    <>
-      <Navbar />
-      <main className={styles.snapContainer} data-scroll-container>
-        <div className={styles.snapSection}>
-          <Hero />
-        </div>
-        <div className={styles.snapSection}>
-          <DataSources />
-        </div>
-        <div className={styles.snapSection}>
-          <ReportPreview />
+    <div className={s.page}>
+      <HomeHeader />
+      <main>
+        <HomeHero popular={popular} trackedProducts={deals?.tracked_products ?? null} />
+        <div className={s.wrap}>
+          <CategoryRow />
+          <DealCards deals={deals} loading={dealsLoading} />
+          <section className={`${s.section} ${s.two}`} style={rising?.groups ? undefined : { gridTemplateColumns: 'minmax(0,1fr)' }}>
+            <RisingBox rising={rising} />
+            <AlertCard
+              isLoggedIn={isLoggedIn}
+              business={business}
+              name={summary?.display_name || user?.nickname || user?.company_name}
+              alerts={myAlerts}
+              summary={summary}
+            />
+          </section>
+          <AnalysisSteps />
+          <AiBanner />
         </div>
       </main>
-    </>
+      <HomeFooter />
+    </div>
   )
 }
