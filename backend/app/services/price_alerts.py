@@ -16,9 +16,9 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import HTTPException
 
 # 사업자 등급별 가격 알림 개수
-TIER_LIMITS = {"free": 3, "silver": 10, "gold": 30, "platinum": 100}
+TIER_LIMITS = {"free": 10, "silver": 20, "gold": 25, "platinum": 50}
 TIER_LABELS = {"free": "무료", "silver": "실버", "gold": "골드", "platinum": "플래티넘"}
-PERSONAL_LIMIT = 20          # 개인 회원 (등급 없음)
+PERSONAL_LIMIT = 10          # 개인 회원 (등급 없음) · 사업자 무료 등급과 같게
 MAX_DAILY_PRODUCTS = 200     # 매일 확인하는 제품 수 상한 (Render 512MB · tracked_products 150개와 별도)
 RECENT_ANALYZED_DAYS = 14     # B2B 분석에서 최근 이 기간 안에 열린 모델도 매일 가격을 모은다
 MAX_ANALYZED_PRODUCTS = 80    # 그중 최대 (알림 걸린 제품이 먼저)
