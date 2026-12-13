@@ -8,7 +8,7 @@
   font-family: var(--font);
 }
 .hidden { transform: translateY(-100%); }
-.inner { max-width: 1160px; height: 100%; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 28px; }
+.inner { max-width: 1200px; height: 100%; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 28px; }
 .header button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
 .header a { color: inherit; text-decoration: none; }
 .header :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
@@ -28,17 +28,18 @@
 .open .chev { transform: rotate(180deg); }
 
 .drop {
-  position: absolute; top: calc(100% + 8px); left: 0; min-width: 240px;
+  position: absolute; top: calc(100% + 8px); left: 0; width: 290px;
   background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px;
   box-shadow: 0 12px 32px rgba(15, 37, 64, .12);
 }
-.dropWide { display: grid; grid-template-columns: repeat(5, minmax(110px, 1fr)); gap: 4px 16px; padding: 16px; min-width: 640px; left: -120px; }
+.dropWide { display: grid; grid-template-columns: repeat(5, minmax(110px, 1fr)); gap: 4px 16px; padding: 16px; width: 660px; left: -120px; }
 .dropWide h4 { font-size: 12px; font-weight: 700; color: var(--ink-3); margin: 0 0 6px 8px; }
 .dropWide button { display: block; width: 100%; text-align: left; padding: 7px 8px; border-radius: 7px; font-size: 14px; color: var(--ink-2); }
 .dropWide button:hover { background: var(--sunken); color: var(--ink); }
 .dropItem { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 10px; border-radius: 10px; }
 .dropItem:hover { background: var(--sunken); }
 .dropIcon { width: 36px; height: 36px; border-radius: 9px; background: var(--brand-container); color: var(--on-brand-container); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.dropItem > span:last-child { flex: 1; min-width: 0; }
 .dropItem b { display: block; font-size: 14px; color: var(--ink); }
 .dropItem small { display: block; font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
 
@@ -84,7 +85,7 @@
   .ham { display: inline-flex; }
 }
 @media (max-width: 600px) {
-  .inner { padding: 0 16px; gap: 12px; }
+  .inner { padding: 0 20px; gap: 12px; }
   .logo { font-size: 17px; }
   .userName { display: none; }
 }

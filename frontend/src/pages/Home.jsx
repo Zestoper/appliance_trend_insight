@@ -40,8 +40,10 @@ export default function Home() {
   const business = isActiveBusiness(user)
 
   return (
+    <>
+    {/* 헤더는 메인 스타일(.page)의 영향을 받지 않게 바깥에 둔다 */}
+    <Navbar />
     <div className={s.page} data-scroll-container>
-      <Navbar />
       <main>
         <HomeHero popular={popular} trackedProducts={deals?.tracked_products ?? null} />
         <div className={s.wrap}>
@@ -63,5 +65,6 @@ export default function Home() {
       </main>
       <HomeFooter />
     </div>
+    </>
   )
 }
