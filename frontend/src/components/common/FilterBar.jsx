@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import styles from '../../styles/FilterBar.module.css'
 import { ChevronDown, X } from 'lucide-react'
-import { CATEGORY_BRANDS, normalizeBrand } from '../../utils/brands'
+import { normalizeBrand } from '../../utils/brands'
 
 const PRICE_OPTIONS = [
   { label: '전체',          min: 0,       max: Infinity },
@@ -20,7 +20,7 @@ const SORT_OPTIONS = [
   { label: '별점순',      api: 'sim',  client: 'score' },
 ]
 
-export default function FilterBar({ products, category, onSearchChange, onFilterChange, onSortChange }) {
+export default function FilterBar({ products, brandProducts, brandLoading, onBrandOpen, onSearchChange, onFilterChange, onSortChange }) {
   const [search, setSearch] = useState('')
   // css-skill #1: 평소엔 아이콘만(40px 원), 클릭하면 너비 확장
   const [searchExpanded, setSearchExpanded] = useState(false)
@@ -31,12 +31,10 @@ export default function FilterBar({ products, category, onSearchChange, onFilter
   const barRef = useRef(null)
   const searchInputRef = useRef(null)
 
-  // 품목별 대표 제조사 + 지금 결과에 있는 다른 제조사(많은 순) · 이미 고른 제조사는 항상 남긴다
-  const fixed = CATEGORY_BRANDS[category] ?? []
+  // 제조사: 실제 상품이 있는 제조사만 · 많은 순 (관련도 상위 100개 기준 · 없는 제조사는 넣지 않는다)
   const counts = {}
-  products.forEach(p => { const b = normalizeBrand(p.brand); if (b) counts[b] = (counts[b] || 0) + 1 })
-  const extra = Object.keys(counts).filter(b => !fixed.includes(b)).sort((x, y) => counts[y] - counts[x])
-  const brands = [...new Set([...fixed, ...extra, ...selectedBrands])]
+  ;(brandProducts ?? products).forEach(p => { const b = normalizeBrand(p.brand); if (b) counts[b] = (counts[b] || 0) + 1 })
+  const brands = [...new Set([...Object.keys(counts).sort((x, y) => counts[y] - counts[x]), ...selectedBrands])]
 
   // 검색어 debounce: 타이핑 멈춘 뒤 400ms 후 부모에 전달
   useEffect(() => {
@@ -158,7 +156,7 @@ export default function FilterBar({ products, category, onSearchChange, onFilter
         <div className={styles.dropdownWrap}>
           <button
             className={`${styles.filterBtn} ${selectedBrands.length > 0 ? styles.filterBtnActive : ''}`}
-            onClick={() => setOpenPanel(prev => prev === 'brand' ? null : 'brand')}
+            onClick={() => { onBrandOpen?.(); setOpenPanel(prev => prev === 'brand' ? null : 'brand') }}
           >
             제조사
             {selectedBrands.length > 0 && <span className={styles.badge}>{selectedBrands.length}</span>}
@@ -166,14 +164,16 @@ export default function FilterBar({ products, category, onSearchChange, onFilter
           </button>
           {openPanel === 'brand' && (
             <div className={`${styles.panel} ${styles.panelBrands}`}>
-              {brands.length === 0 ? (
+              {brandLoading && !brandProducts ? (
+                <p className={styles.panelEmpty}>제조사를 불러오는 중…</p>
+              ) : brands.length === 0 ? (
                 <p className={styles.panelEmpty}>브랜드 정보 없음</p>
               ) : brands.map(brand => (
                 <label key={brand} className={styles.checkRow}>
                   <input type="checkbox" className={styles.checkbox}
                     checked={selectedBrands.includes(brand)}
                     onChange={() => toggleBrand(brand)} />
-                  <span className={styles.checkLabel}>{brand}</span>
+                  <span className={styles.checkLabel}>{brand}{counts[brand] ? <span className={styles.checkCount}> {counts[brand]}</span> : null}</span>
                 </label>
               ))}
             </div>

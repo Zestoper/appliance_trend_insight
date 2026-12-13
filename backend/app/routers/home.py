@@ -32,7 +32,7 @@ _DEALS_TTL = 30 * 60
 _deals_cache: dict = {}
 
 
-async def _lookup_meta(deals: list[dict]) -> dict[str, dict]:
+async def _lookup_meta(deals: list[dict], store_for: set[str] | None = None) -> dict[str, dict]:
     """제품 사진 · 브랜드 · 품목을 찾는다 (없으면 그 칸은 비운다).
 
     1) product_meta (매일 가격 수집 때 같이 저장)
@@ -53,7 +53,7 @@ async def _lookup_meta(deals: list[dict]) -> dict[str, dict]:
 
     async def one(d: dict) -> None:
         key, name = d["product_key"], d["name"]
-        if done(key):
+        if done(key) or (store_for is not None and key not in store_for):
             return
         # 번호로 먼저 · 못 찾으면 이름으로 (가격 이력의 이름 = 검색 결과의 title)
         patterns = [f'%"id": {json.dumps(key)}%', f'%"title": {json.dumps(name, ensure_ascii=False)}%']
@@ -157,9 +157,13 @@ def _pick_deals(rows: list[dict], limit: int, fresh_since: str | None = None) ->
 
 
 @router.get("/deals")
-async def home_deals(limit: int = 4):
-    limit = max(1, min(limit, 80))   # 메인 카드 넘기기 · 품목 묶음 탭용으로 넉넉히
-    hit = _deals_cache.get(limit)
+async def home_deals(limit: int = 4, per_cat: int = 0):
+    """limit: 전체 탭에 보일 개수 · per_cat: 품목마다 따로 더 붙일 개수 (품목 탭이 전체 상위 몇 개에 묶이지 않게)
+    categories: 품목별 개수 (많은 순) — 사기 좋은 조건에 맞는 전체 제품 기준"""
+    limit = max(1, min(limit, 80))
+    per_cat = max(0, min(per_cat, 20))
+    ck = (limit, per_cat)
+    hit = _deals_cache.get(ck)
     if hit and time.time() - hit[0] < _DEALS_TTL:
         return hit[1]
     from app.database import fetchall, fetchone
@@ -181,20 +185,37 @@ async def home_deals(limit: int = 4):
         )
     except Exception as e:
         logger.warning("[home] 가격 이력 조회 실패: %s", e)
-        return {"items": [], "tracked_products": None, "updated_at": None}
+        return {"items": [], "tracked_products": None, "updated_at": None, "categories": []}
 
-    deals = _pick_deals(rows, limit, fresh_since)
-    meta = await _lookup_meta(deals)
-    for d in deals:
+    all_deals = _pick_deals(rows, 100000, fresh_since)   # 조건에 맞는 전부 (순서 = 최저가 · 하락률)
+    # 사진 · 품목: 저장해 둔 정보와 이름 분류는 전부 · 검색 결과 저장소 조회는 앞쪽 200개만 (느려지지 않게)
+    meta = await _lookup_meta(all_deals, store_for={d["product_key"] for d in all_deals[:200]})
+    for d in all_deals:
         d.update({"image": None, "brand": None, "category": None, **meta.get(d["product_key"], {})})
-    latest = max((d["price_date"] for d in deals), default=None)
+
+    counts: dict[str, int] = {}
+    for d in all_deals:
+        if d["category"]:
+            counts[d["category"]] = counts.get(d["category"], 0) + 1
+    picked = {d["product_key"] for d in all_deals[:limit]}
+    if per_cat:
+        taken: dict[str, int] = {}
+        for d in all_deals:
+            c = d["category"]
+            if c and taken.get(c, 0) < per_cat:
+                taken[c] = taken.get(c, 0) + 1
+                picked.add(d["product_key"])
+    items = [d for d in all_deals if d["product_key"] in picked]
+    latest = max((d["price_date"] for d in items), default=None)
     result = {
-        "items": deals,
+        "items": items,
+        "categories": [{"name": c, "count": n} for c, n in sorted(counts.items(), key=lambda x: -x[1])],
+        "total": len(all_deals),
         "tracked_products": int(tracked["n"]) if tracked and tracked.get("n") else None,
         "updated_at": latest,
         "sources": "다나와 · 에누리",
     }
-    _deals_cache[limit] = (time.time(), result)
+    _deals_cache[ck] = (time.time(), result)
     return result
 
 
