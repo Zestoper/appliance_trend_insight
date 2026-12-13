@@ -333,7 +333,7 @@ async def _collect_daily_prices():
                 )[:8]
                 await _upsert_price_history(cat, avg_p, min_p, max_p, median_p, _json.dumps(brand_list, ensure_ascii=False), len(prices))
 
-            # 개별 제품 가격: 관련도 상위 5개 + 출시년월이 가장 최근인 3개 (사용자가 안 봐도 최신 제품 이력이 쌓이도록)
+            # 개별 제품 가격: 관련도 상위 12개 + 출시년월이 가장 최근인 3개 (메인 '사기 좋은 가전'이 품목마다 채워지도록 5 → 12) (사용자가 안 봐도 최신 제품 이력이 쌓이도록)
             # 최신순으로 보되 브랜드가 겹치지 않게 먼저 고르고 (LG 3개처럼 한 브랜드로 쏠리지 않도록) 모자라면 채운다
             by_new = sorted([it for it in valid_items if it.get("release")],
                             key=lambda it: it["release"], reverse=True)
@@ -353,7 +353,7 @@ async def _collect_daily_prices():
             # 에누리 상품은 모델명이 같은 다나와 제품 기록에 이어서 쌓는다 (services/product_keys.py)
             from app.services.product_keys import history_key
             picks = {}
-            for it in valid_items[:5] + newest:
+            for it in valid_items[:12] + newest:
                 if it.get("id") and it["price"] > 0:
                     picks[await history_key(it)] = it
             from app.services.product_meta import save_meta

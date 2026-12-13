@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   IconAirConditioning, IconArrowUpRight, IconBell, IconBellRinging, IconCategory, IconChartLine,
-  IconChevronLeft, IconChevronRight, IconClock, IconPlayerPause, IconPlayerPlay, IconDatabase, IconDeviceTv, IconFileAnalytics, IconFridge, IconHeadset,
+  IconChevronDown, IconChevronLeft, IconChevronRight, IconClock, IconPlayerPause, IconPlayerPlay, IconDatabase, IconDeviceTv, IconFileAnalytics, IconFridge, IconHeadset,
   IconInfoCircle, IconMessageCheck, IconMicrowave, IconReceipt2, IconSearch, IconWashDry,
   IconWashMachine, IconWind, IconX,
 } from '@tabler/icons-react'
@@ -211,7 +211,8 @@ export function DealCards({ deals, loading }) {
   // 품목 탭: 지금 목록에 있는 품목만 · 많은 순 (품목을 모르는 제품은 전체에만 나온다)
   const counts = {}
   items.forEach(d => { if (d.category) counts[d.category] = (counts[d.category] || 0) + 1 })
-  const tabs = ['전체', ...Object.keys(counts).sort((x, y) => counts[y] - counts[x]).slice(0, 7)]
+  // 한 줄(4개)을 채우는 품목만 탭으로 · 적은 품목은 전체에서 본다
+  const tabs = ['전체', ...Object.keys(counts).filter(c => counts[c] >= 4).sort((x, y) => counts[y] - counts[x]).slice(0, 7)]
   const curCat = tabs.includes(cat) ? cat : '전체'
   const shown = curCat === '전체' ? items : items.filter(d => d.category === curCat)
   const canSlide = shown.length > 4
@@ -289,7 +290,7 @@ export function DealCards({ deals, loading }) {
       <div className={s.sh}>
         <h2>지금 사기 좋은 가전<small>30일 가격 기준</small>
           <Info label="선정 기준">
-            최근 30일 안에 최저가를 새로 찍었거나 30일 평균보다 3% 넘게 내려간 제품을 골라요.
+            최근 30일 안에 최저가를 새로 찍었거나 30일 평균보다 2% 넘게 내려간 제품을 골라요.
             가격 기록이 7일보다 짧은 제품은 그래프 없이 보여드려요.
           </Info>
         </h2>
@@ -308,7 +309,7 @@ export function DealCards({ deals, loading }) {
           </div>
         )}
       </div>
-      {!loading && tabs.length > 2 && (
+      {!loading && tabs.length > 1 && (
         <div className={s.tabs} role="tablist" aria-label="품목" style={{ marginBottom: 16 }}>
           {tabs.map(t => (
             <button key={t} role="tab" aria-selected={t === curCat} className={t === curCat ? s.tabOn : undefined} onClick={() => setCat(t)}>
@@ -391,6 +392,7 @@ export function RisingBox({ rising }) {
 
 /* ── 가격 알림 안내 (권한마다 다르게) ───────────────────────── */
 export function AlertCard({ isLoggedIn, business, name, alerts, summary }) {
+  const [showAll, setShowAll] = useState(false)
   const navigate = useNavigate()
   if (!isLoggedIn) {
     return (
@@ -401,7 +403,8 @@ export function AlertCard({ isLoggedIn, business, name, alerts, summary }) {
       </div>
     )
   }
-  const list = (alerts || []).slice(0, 3)   // 메인에는 최근 등록한 알림 3개까지
+  const all = alerts || []
+  const list = showAll ? all : all.slice(0, 3)   // 처음엔 3개 · 더 보기를 누르면 전부
   const count = summary?.alerts?.count ?? alerts?.length
   const limit = summary?.alerts?.limit
   return (
@@ -429,6 +432,12 @@ export function AlertCard({ isLoggedIn, business, name, alerts, summary }) {
               </div>
             )
           })}
+          {all.length > 3 && (
+            <button className={s.alertMore} onClick={() => setShowAll(v => !v)} aria-expanded={showAll}>
+              {showAll ? '접기' : `${all.length - 3}개 더 보기`}
+              <IconChevronDown size={16} stroke={2} style={{ transform: showAll ? 'rotate(180deg)' : undefined }} />
+            </button>
+          )}
         </div>
       ) : (
         <div className={s.alertRow}><IconBell size={22} stroke={1.8} /><div>아직 등록한 알림이 없어요. 제품 화면에서 종 버튼을 눌러 등록해 보세요.</div></div>

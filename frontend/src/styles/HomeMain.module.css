@@ -175,6 +175,8 @@
 .alertRow > div { min-width: 0; }
 .alertList { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .alertList .alertRow { margin-top: 0; padding: 11px 14px; }
+.alertMore { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 8px; font-size: 13.5px; color: #DBE9F5 !important; border-radius: 10px; }
+.alertMore:hover { background: rgba(255, 255, 255, 0.08) !important; }
 .alertMeta { display: block; font-size: 13px; color: #BFD3E6; }
 .alertCta { margin-top: 22px; align-self: flex-start; background: #fff !important; color: #1E3A5F !important; font-weight: 700; padding: 11px 18px; border-radius: 9px; font-size: 15px; }
 @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
