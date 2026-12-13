@@ -32,11 +32,16 @@
   border-radius: 999px;
 }
 .track {
-  display: flex;
+  /* PC: 5개가 한 줄에 다 보이게 (예전엔 210px 고정이라 5번째가 잘려 보였다) */
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
   padding-bottom: 2px;
+}
+@media (max-width: 900px) {
+  /* 좁은 화면: 옆으로 밀어서 보기 · 카드가 칸에 맞춰 멈춘다 */
+  .track { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; }
+  .track > * { scroll-snap-align: start; width: 72% !important; max-width: 240px; flex-shrink: 0; }
 }
 
 .track::-webkit-scrollbar { display: none; }
@@ -50,8 +55,7 @@
   border-radius: 16px;
   padding: 10px 14px;
   cursor: pointer;
-  flex-shrink: 0;
-  width: 210px;
+  min-width: 0;
   transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
