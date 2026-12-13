@@ -1076,7 +1076,7 @@
 
 .modalBox {
   position: relative;
-  background: var(--ink);
+  background: var(--card);   /* 예전엔 var(--ink)(글자색)라 글자 · 입력값이 배경에 묻혀 안 보였다 */
   border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
   border-radius: 16px;
   padding: 32px 28px 28px;
