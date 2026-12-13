@@ -504,6 +504,7 @@ export default function ProductReport() {
   })
   const [copied,       setCopied]       = useState(false)
   const [alertOpen,    setAlertOpen]    = useState(false)
+  const [alertErr,     setAlertErr]     = useState('')   // 서버가 알려 준 실패 이유 (예: 알림 개수 한도)
   const [alertPrice,   setAlertPrice]   = useState('')
   const [alertLoading, setAlertLoading] = useState(false)
   const [alertDone,    setAlertDone]    = useState(false)
@@ -592,12 +593,20 @@ export default function ProductReport() {
           current_price: effectivePrice ?? 0,
           product_url:   effectiveLink ?? '',
           alert_type:    'below',
+          image:         product.image || null,
         }),
       })
       if (res.status === 409) { setAlertDone('dup'); return }
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        // 한도 초과(400 · 402) 등은 서버 문구를 그대로 보여 준다
+        const j = await res.json().catch(() => ({}))
+        setAlertErr(typeof j.detail === 'string' ? j.detail : '')
+        setAlertDone('err')
+        return
+      }
       setAlertDone('ok')
     } catch {
+      setAlertErr('')
       setAlertDone('err')
     } finally {
       setAlertLoading(false)
@@ -814,7 +823,8 @@ export default function ProductReport() {
               <div className={styles.modalResult}>
                 {alertDone === 'ok'  && <><p className={styles.modalResultIcon}><CircleCheck size="1em" /></p><p>알림이 등록됐습니다!<br/><span>가격 알림 화면에서 확인할 수 있어요</span></p></>}
                 {alertDone === 'dup' && <><p className={styles.modalResultIcon}><TriangleAlert size="1em" /></p><p>이미 등록된 알림이에요</p></>}
-                {alertDone === 'err' && <><p className={styles.modalResultIcon}><CircleX size="1em" /></p><p>오류가 발생했습니다. 다시 시도해주세요</p></>}
+                {alertDone === 'err' && <><p className={styles.modalResultIcon}><CircleX size="1em" /></p><p>{alertErr || '알림을 등록하지 못했어요. 잠시 후 다시 시도해 주세요'}{alertErr.includes('까지') && <><br/><span>가격 알림 화면에서 안 쓰는 알림을 지우면 새로 등록할 수 있어요</span></>}</p>
+                  {alertErr.includes('까지') && <button className={styles.modalBtn} style={{ marginBottom: 8 }} onClick={() => navigate('/alerts')}>가격 알림 관리하기</button>}</>}
                 <button className={styles.modalBtn} onClick={() => setAlertOpen(false)}>닫기</button>
               </div>
             )}
