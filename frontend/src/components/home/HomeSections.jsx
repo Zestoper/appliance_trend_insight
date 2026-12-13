@@ -172,12 +172,14 @@ function Spark({ history }) {
 const AUTO_MS = 4000   // 자동으로 한 칸씩 넘기는 간격
 
 function DealCard({ d, open }) {
+  const deal = d.is_deal !== false            // 사기 좋은 조건(30일 최저가 · 2% 넘게 내림)에 맞는 제품
+  const pct = Math.round(d.drop_pct)
   return (
     <div className={s.card} role="link" tabIndex={0} aria-label={d.name}
       onClick={() => open(d)} onKeyDown={e => e.key === 'Enter' && open(d)}>
       <div className={s.cardImg}>
         {d.image ? <img src={d.image} alt="" loading="lazy" draggable="false" /> : <IconCategory size={48} stroke={1.2} />}
-        {d.is_30d_low && <span className={s.badge}>30일 최저가</span>}
+        {d.is_deal !== false && d.is_30d_low && <span className={s.badge}>30일 최저가</span>}
         <button className={s.bell} aria-label={`${d.name} 가격 알림 받기`}
           onClick={e => { e.stopPropagation(); open(d, true) }}>
           <IconBell size={18} stroke={1.8} />
@@ -186,11 +188,16 @@ function DealCard({ d, open }) {
       {(d.brand || d.category) && <div className={s.cardBr}>{[d.brand, d.category].filter(Boolean).join(' · ')}</div>}
       <div className={s.cardNm}>{d.name}</div>
       <div className={s.cardPr}>
-        <span className={s.cardDrop}>-{Math.round(d.drop_pct)}%</span>
+        {deal
+          ? <span className={s.cardDrop}>-{Math.round(d.drop_pct)}%</span>
+          : pct !== 0 && <span className={s.cardFlat}>{pct > 0 ? `-${pct}` : `+${-pct}`}%</span>}
         <b>{won(d.price)}</b>
       </div>
       <div className={s.cardLow}>
-        {d.is_30d_low ? '30일 중 최저가' : `30일 평균보다 ${won(d.below_avg)} 낮음`}
+        {deal
+          ? (d.is_30d_low ? '30일 중 최저가' : `30일 평균보다 ${won(d.below_avg)} 낮음`)
+          : d.below_avg > 0 ? `30일 평균보다 ${won(d.below_avg)} 낮음`
+          : d.below_avg < 0 ? `30일 평균보다 ${won(-d.below_avg)} 높음` : '30일 평균과 같은 가격'}
         {!d.history.length && ` · 가격 기록 ${d.history_days}일`}
       </div>
       <Spark history={d.history} />
@@ -212,6 +219,7 @@ export function DealCards({ deals, loading }) {
   // 품목 탭: 서버가 센 품목별 개수(많은 순) 그대로 · 많은 품목이 앞 · 적은 품목은 뒤
   const catList = deals?.categories ?? []
   const counts = Object.fromEntries(catList.map(c => [c.name, c.count]))
+  const dealCounts = Object.fromEntries(catList.map(c => [c.name, c.deals ?? 0]))
   const allTabs = ['전체', ...catList.map(c => c.name)]
   const [moreTabs, setMoreTabs] = useState(false)
   const curCat = allTabs.includes(cat) ? cat : '전체'
@@ -220,7 +228,7 @@ export function DealCards({ deals, loading }) {
   const tabs = moreTabs || allTabs.length <= TAB_LIMIT + 1
     ? allTabs
     : [...new Set([...allTabs.slice(0, TAB_LIMIT + 1), curCat])]
-  const shown = curCat === '전체' ? items.slice(0, 40) : items.filter(d => d.category === curCat)
+  const shown = curCat === '전체' ? items.filter(d => d.is_deal !== false).slice(0, 40) : items.filter(d => d.category === curCat)
   const canSlide = shown.length > 4
 
   const step = () => {
@@ -297,7 +305,7 @@ export function DealCards({ deals, loading }) {
         <h2>지금 사기 좋은 가전<small>30일 가격 기준</small>
           <Info label="선정 기준">
             최근 30일 안에 최저가를 새로 찍었거나 30일 평균보다 2% 넘게 내려간 제품을 골라요.
-            가격 기록이 7일보다 짧은 제품은 그래프 없이 보여드려요.
+            품목 탭에서는 그 품목에서 매일 가격을 모으는 제품을 많이 내린 순으로 보여 주고 조건에 맞는 제품에만 최저가 표시를 붙여요. 가격 기록이 7일보다 짧은 제품은 그래프 없이 보여드려요.
           </Info>
         </h2>
         {canSlide && (
@@ -338,7 +346,7 @@ export function DealCards({ deals, loading }) {
           : shown.map(d => <DealCard key={d.product_key} d={d} open={open} />)}
       </div>
       {!loading && deals.updated_at && (
-        <p className={s.src}><IconDatabase size={15} stroke={1.8} />{deals.sources} 판매처 가격 · {kDate(deals.updated_at)} 기준 · {curCat === '전체' ? `조건에 맞는 ${deals.total ?? items.length}개 중 상위 ${shown.length}개` : `${curCat} ${counts[curCat] ?? shown.length}개 중 ${shown.length}개`}</p>
+        <p className={s.src}><IconDatabase size={15} stroke={1.8} />{deals.sources} 판매처 가격 · {kDate(deals.updated_at)} 기준 · {curCat === '전체' ? `사기 좋은 조건에 맞는 ${deals.total ?? shown.length}개 중 상위 ${shown.length}개` : `${curCat} 추적 ${counts[curCat] ?? shown.length}개 중 내린 순 ${shown.length}개 · 사기 좋은 조건 ${dealCounts[curCat] ?? 0}개`}</p>
       )}
     </section>
   )
