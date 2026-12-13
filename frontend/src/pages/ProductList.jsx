@@ -8,6 +8,9 @@ import { API_BASE } from '../config'
 import { ArrowLeft, ArrowRight, House, Package } from 'lucide-react'
 
 const PAGE_SIZE = 15
+// 제조사 · 가격 필터를 켜면 서버 한 페이지(15개) 안에서만 거르면 페이지마다 개수가 들쭉날쭉해진다
+// → 필터 중에는 한 번에 넉넉히 받아(최대 100개) 거른 뒤 화면에서 15개씩 나눈다
+const FILTER_FETCH = 100
 
 const BRAND_NORMALIZE = {
   'LG전자': 'LG', '삼성전자': '삼성', '대우전자': '대우',
@@ -50,18 +53,25 @@ export default function ProductList() {
   const [sort, setSort] = useState({ label: '관련도순', api: 'sim', client: null })
   const pageRef = useRef(null)
 
+  const { selectedBrands, priceRange } = filterState
+  const priceOn = !!priceRange && !(priceRange.min === 0 && priceRange.max === Infinity)
+  const filtering = selectedBrands.length > 0 || priceOn
+  // 제조사를 하나만 고르면 검색어에도 넣어서 그 제조사 상품을 넉넉히 받아 온다 (예: "냉장고 삼성")
+  const brandWord = selectedBrands.length === 1 ? selectedBrands[0] : ''
+  const fetchPage = filtering ? 1 : page
+
   useEffect(() => {
     setPage(1)
-  }, [category, searchTerm, sort.label])
+  }, [category, searchTerm, sort.label, filtering, brandWord])
 
   // sort.client는 클라이언트 정렬이라 API 재요청 필요없음
   useEffect(() => {
     setLoading(true)
     setError(null)
     const controller = new AbortController()
-    const query = searchTerm ? `${category} ${searchTerm}` : category
+    const query = [category, searchTerm, brandWord].filter(Boolean).join(' ')
     fetch(
-      `${API_BASE}/api/naver/products?query=${encodeURIComponent(query)}&page=${page}&display=${PAGE_SIZE}&sort=${sort.api}&category=${encodeURIComponent(category)}`,
+      `${API_BASE}/api/naver/products?query=${encodeURIComponent(query)}&page=${fetchPage}&display=${filtering ? FILTER_FETCH : PAGE_SIZE}&sort=${sort.api}&category=${encodeURIComponent(category)}`,
       { signal: controller.signal }
     )
       .then(async r => {
@@ -86,26 +96,22 @@ export default function ProductList() {
         setLoading(false)
       })
     return () => controller.abort()
-  }, [category, page, searchTerm, sort.label])
+  }, [category, fetchPage, searchTerm, sort.label, filtering, brandWord])
 
-  const filteredProducts = products
-    .filter(p => {
-      const { selectedBrands } = filterState
-      return selectedBrands.length === 0 || selectedBrands.includes(normalizeBrand(p.brand))
-    })
-    .filter(p => {
-      const pr = filterState.priceRange
-      if (!pr || (pr.min === 0 && pr.max === Infinity)) return true
-      return p.price >= pr.min && p.price <= pr.max
-    })
+  const matched = products
+    .filter(p => selectedBrands.length === 0 || selectedBrands.includes(normalizeBrand(p.brand)))
+    .filter(p => !priceOn || (p.price >= priceRange.min && p.price <= priceRange.max))
     .sort((a, b) => {
       if (sort.client === 'review') return b.reviewCount - a.reviewCount
       if (sort.client === 'score')  return b.reviewScore - a.reviewScore
       return 0
     })
+  // 필터 중: 거른 목록을 화면에서 15개씩 / 아닐 때: 서버가 준 한 페이지 그대로
+  const filteredProducts = filtering ? matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : matched
+  const shownTotal = filtering ? matched.length : total
 
   // 전체 페이지 수 계산 (네이버 API start 파라미터 최대 1000 → 최대 66페이지)
-  const totalPages = Math.min(Math.ceil(total / PAGE_SIZE), 66)
+  const totalPages = Math.min(Math.ceil(shownTotal / PAGE_SIZE), 66)
 
   // 페이지 번호를 5개씩 묶어서 표시 (1~5, 6~10, 11~15 ...)
   const pageGroup = Math.floor((page - 1) / 5)
@@ -151,7 +157,7 @@ export default function ProductList() {
         <div className={styles.header}>
           <h1 className={styles.title}>{category}</h1>
           <p className={styles.sub}>
-            {total > 0 ? `${moreAvailable ? '약 ' : ''}${total.toLocaleString()}개 제품` : loading ? '검색 중...' : '0개 제품'} · 실시간 트렌드 분석
+            {loading ? '검색 중...' : filtering ? `조건에 맞는 제품 ${shownTotal.toLocaleString()}개${products.length >= FILTER_FETCH ? ' (관련도 상위 ' + FILTER_FETCH + '개 중)' : ''}` : total > 0 ? `${moreAvailable ? '약 ' : ''}${total.toLocaleString()}개 제품` : '0개 제품'}
           </p>
         </div>
 

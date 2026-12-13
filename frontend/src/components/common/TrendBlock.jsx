@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import styles from '../../styles/TrendBlock.module.css'
 import { API_BASE } from '../../config'
-import { Flame, Package, Star } from 'lucide-react'
+import { Package } from 'lucide-react'
+import { IconStarFilled } from '@tabler/icons-react'
 
 export default function TrendBlock({ category }) {
   const navigate = useNavigate()
@@ -28,9 +29,7 @@ export default function TrendBlock({ category }) {
   return (
     <div className={styles.wrap}>
       <div className={styles.label}>
-        <span className={styles.fire}><Flame size="1em" /></span>
         <span className={styles.labelText}>{category} 인기 TOP 5</span>
-        <span className={styles.liveBadge}>LIVE</span>
       </div>
 
       <div className={styles.track}>
@@ -39,7 +38,6 @@ export default function TrendBlock({ category }) {
               <div key={i} className={styles.skelCard} />
             ))
           : items.map((item, i) => {
-              const full = Math.round(item.reviewScore ?? 0)
               return (
                 <div
                   key={item.id ?? i}
@@ -64,7 +62,7 @@ export default function TrendBlock({ category }) {
                     </p>
                     {item.reviewScore > 0 && (
                       <p className={styles.stars}>
-                        {[0, 1, 2, 3, 4].map(i => <Star key={i} size="1em" fill={i < full ? 'currentColor' : 'none'} />)}
+                        <IconStarFilled size={12} />
                         <span className={styles.starsNum}> {item.reviewScore.toFixed(1)}</span>
                       </p>
                     )}
