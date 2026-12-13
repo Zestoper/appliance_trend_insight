@@ -143,7 +143,7 @@ def _pick_deals(rows: list[dict], limit: int, fresh_since: str | None = None) ->
 
 @router.get("/deals")
 async def home_deals(limit: int = 4):
-    limit = max(1, min(limit, 8))
+    limit = max(1, min(limit, 40))   # 메인 카드 넘기기 · 품목 탭용으로 넉넉히
     hit = _deals_cache.get(limit)
     if hit and time.time() - hit[0] < _DEALS_TTL:
         return hit[1]

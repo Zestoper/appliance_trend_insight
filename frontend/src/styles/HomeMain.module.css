@@ -111,7 +111,21 @@
 .src { margin-top: 14px; font-size: 13px; color: var(--g2); display: flex; align-items: center; gap: 6px; }
 
 /* ── 지금 사기 좋은 가전 ── */
-.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.rail {
+  display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 60px) / 4); column-gap: 20px;
+  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; user-select: none;
+}
+.rail::-webkit-scrollbar { display: none; }
+.rail > * { scroll-snap-align: start; }
+.dragging { scroll-snap-type: none; cursor: grabbing; }
+.dragging * { cursor: grabbing !important; }
+.railCtrl { display: flex; align-items: center; gap: 6px; }
+.railBtn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--ln) !important; display: inline-flex; align-items: center; justify-content: center; color: var(--head) !important; background: var(--surface) !important; }
+.railBtn:hover:not(:disabled) { border-color: var(--g2) !important; }
+.railBtn:disabled { opacity: .35; cursor: default; }
+.railPlay { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; margin-right: 4px; font-size: 13px; color: var(--g1) !important; border-radius: 8px; }
+.railPlay:hover { background: var(--soft) !important; }
+.tabNum { margin-left: 5px; font-size: 12px; opacity: .7; }
 .card { display: block; cursor: pointer; }
 .cardImg { height: 180px; border-radius: 14px; background: var(--soft); display: flex; align-items: center; justify-content: center; color: var(--g2); position: relative; overflow: hidden; }
 .cardImg img { width: 100%; height: 100%; object-fit: contain; padding: 14px; background: #fff; }
@@ -126,7 +140,7 @@
 .spark { display: block; width: 100%; height: 28px; margin-top: 8px; }
 .empty { padding: 28px; border: 1px dashed var(--ln); border-radius: 14px; color: var(--g1); font-size: 15px; text-align: center; }
 .skel { background: var(--soft); border-radius: 14px; height: 290px; }
-@media (max-width: 900px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .cardImg { height: 140px; } }
+@media (max-width: 900px) { .rail { grid-auto-columns: calc((100% - 16px) / 2); column-gap: 16px; } .cardImg { height: 140px; } .railPlay { display: none; } }
 
 /* ── 급상승 + 가격 알림 ── */
 .two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 28px; }
@@ -157,7 +171,11 @@
 .alert p { margin: 8px 0 0; font-size: 15px; line-height: 1.6; }
 .alertRow { margin-top: 14px; background: rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.5; }
 .alertRow svg { color: var(--sky); flex: none; }
-.alertRow b { color: #fff; font-weight: 600; }
+.alertRow b { color: #fff; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alertRow > div { min-width: 0; }
+.alertList { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.alertList .alertRow { margin-top: 0; padding: 11px 14px; }
+.alertMeta { display: block; font-size: 13px; color: #BFD3E6; }
 .alertCta { margin-top: 22px; align-self: flex-start; background: #fff !important; color: #1E3A5F !important; font-weight: 700; padding: 11px 18px; border-radius: 9px; font-size: 15px; }
 @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
 
