@@ -806,7 +806,7 @@ export default function ProductReport() {
               </>
             ) : (
               <div className={styles.modalResult}>
-                {alertDone === 'ok'  && <><p className={styles.modalResultIcon}><CircleCheck size="1em" /></p><p>알림이 등록됐습니다!<br/><span>마이페이지에서 확인할 수 있어요</span></p></>}
+                {alertDone === 'ok'  && <><p className={styles.modalResultIcon}><CircleCheck size="1em" /></p><p>알림이 등록됐습니다!<br/><span>가격 알림 화면에서 확인할 수 있어요</span></p></>}
                 {alertDone === 'dup' && <><p className={styles.modalResultIcon}><TriangleAlert size="1em" /></p><p>이미 등록된 알림이에요</p></>}
                 {alertDone === 'err' && <><p className={styles.modalResultIcon}><CircleX size="1em" /></p><p>오류가 발생했습니다. 다시 시도해주세요</p></>}
                 <button className={styles.modalBtn} onClick={() => setAlertOpen(false)}>닫기</button>
