@@ -25,6 +25,9 @@ MIN_PRIOR_DAYS = 3      # 오늘 말고 비교할 날이 이만큼은 있어야 
 GRAPH_MIN_DAYS = 7      # 그래프는 기록이 이만큼 쌓인 제품만 그린다
 MIN_DROP_PCT = 3.0      # 이보다 작게 내린 건 "사기 좋은"이라 하지 않는다
 MAX_DROP_PCT = 60.0     # 이보다 크게 내렸으면 잘못 쌓인 가격일 가능성이 커서 뺀다
+FRESH_DAYS = 3          # 지금 가격이 이 날수보다 오래된 제품은 "지금 사기 좋은"에 넣지 않는다
+# 개별 제품 key: 다나와 상품 번호(숫자) · 에누리 상품(enuri:숫자). 품목 평균 가격 줄은 품목 이름이 key라 빠진다
+PRODUCT_KEY_RE = "^([0-9]+|enuri:[0-9]+)$"
 _DEALS_TTL = 30 * 60
 _deals_cache: dict = {}
 
@@ -61,7 +64,15 @@ async def _lookup_meta(keys: list[str]) -> dict[str, dict]:
     return out
 
 
-def _pick_deals(rows: list[dict], limit: int) -> list[dict]:
+def _kst_today() -> date:
+    return (datetime.utcnow() + timedelta(hours=9)).date()
+
+
+def _name_key(name: str) -> str:
+    return re.sub(r"\s+", "", (name or "").lower())
+
+
+def _pick_deals(rows: list[dict], limit: int, fresh_since: str | None = None) -> list[dict]:
     by_key: dict[str, dict] = {}
     for r in rows:
         k = str(r["product_key"])
@@ -78,6 +89,8 @@ def _pick_deals(rows: list[dict], limit: int) -> list[dict]:
         if len(days) < MIN_PRIOR_DAYS + 1:
             continue
         cur_date, cur = days[-1]
+        if fresh_since and cur_date < fresh_since:
+            continue   # 마지막 가격이 오래됐으면 지금 가격이라고 할 수 없다
         prior = [p for _, p in days[:-1]]
         avg_prior = sum(prior) / len(prior)
         drop_pct = (avg_prior - cur) / avg_prior * 100
@@ -96,7 +109,15 @@ def _pick_deals(rows: list[dict], limit: int) -> list[dict]:
             "price_date": cur_date,
         })
     deals.sort(key=lambda x: (x["is_30d_low"], x["drop_pct"]), reverse=True)
-    return deals[:limit]
+    # 다나와 · 에누리에 같은 제품이 따로 쌓인 경우 하나만 보여 준다
+    out, seen = [], set()
+    for d in deals:
+        nk = _name_key(d["name"])
+        if nk in seen:
+            continue
+        seen.add(nk)
+        out.append(d)
+    return out[:limit]
 
 
 @router.get("/deals")
@@ -106,26 +127,27 @@ async def home_deals(limit: int = 4):
     if hit and time.time() - hit[0] < _DEALS_TTL:
         return hit[1]
     from app.database import fetchall, fetchone
-    since = (date.today() - timedelta(days=DEAL_DAYS)).isoformat()
+    today = _kst_today()
+    since = (today - timedelta(days=DEAL_DAYS)).isoformat()
+    fresh_since = (today - timedelta(days=FRESH_DAYS)).isoformat()
     try:
-        # 숫자 product_key = 개별 제품 (품목 평균 가격 줄은 품목 이름이 key라 빠진다)
         rows = await fetchall(
             "SELECT product_key, product_name, snapshot_date, MIN(min_price) AS price "
             "FROM product_price_history "
-            "WHERE snapshot_date >= %s AND min_price > 0 AND product_key ~ '^[0-9]+$' "
+            "WHERE snapshot_date >= %s AND min_price > 0 AND product_key ~ %s "
             "GROUP BY product_key, product_name, snapshot_date",
-            (since,),
+            (since, PRODUCT_KEY_RE),
         )
         tracked = await fetchone(
             "SELECT COUNT(DISTINCT product_key) AS n FROM product_price_history "
-            "WHERE snapshot_date >= %s AND product_key ~ '^[0-9]+$'",
-            (since,),
+            "WHERE snapshot_date >= %s AND product_key ~ %s",
+            (since, PRODUCT_KEY_RE),
         )
     except Exception as e:
         logger.warning("[home] 가격 이력 조회 실패: %s", e)
         return {"items": [], "tracked_products": None, "updated_at": None}
 
-    deals = _pick_deals(rows, limit)
+    deals = _pick_deals(rows, limit, fresh_since)
     meta = await _lookup_meta([d["product_key"] for d in deals])
     for d in deals:
         d.update({"image": None, "brand": None, "category": None, **meta.get(d["product_key"], {})})
