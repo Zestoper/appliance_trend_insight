@@ -934,34 +934,38 @@ async def get_report(query: str = Query(..., min_length=1), category: str | None
         if not any(w in s or s in w for s in seen):
             seen.append(w)
     short_query = " ".join(seen[:3]) if seen else " ".join(query.split()[:2])
-    dl_alt = " ".join(seen[2:4]) if len(seen) >= 4 else short_query
-    # 최후 폴백: 마지막 단어만 (보통 제품 카테고리명 — 브랜드명보다 검색량 많음)
-    dl_simple = seen[-1] if seen else short_query
+
+    # 검색 관심도 검색어: 회사 이름(○○전자)은 빼고 제품 라인 이름으로 본다
+    # 예전엔 "LG전자 디오스 오브제컬렉션"을 단어별 OR로 집계해서 관심도 대부분이 'LG전자' 검색량(주식 · 뉴스)이었다
+    line = [w for w in seen if not w.endswith("전자")]
+    dl_candidates: list[tuple[str, bool]] = []          # (검색어, 한 문구로 집계?)
+    if len(line) >= 2:
+        dl_candidates.append((" ".join(line[:2]), True))   # 예: "디오스 오브제컬렉션"
+    if line:
+        dl_candidates.append((line[0], True))               # 예: "디오스"
+    if category:
+        dl_candidates.append((category, True))              # 마지막: 품목 (예: "냉장고")
+    if not dl_candidates:
+        dl_candidates.append((short_query, False))
 
     results = await asyncio.gather(
         _product_news(query, display=5, category_hint=category),
-        get_datalab(dl_alt),
-        get_datalab(short_query),
-        get_datalab(dl_simple),
         youtube_search(query, max_results=4),
         get_ppomppu(short_query),
+        *[get_datalab(q, phrase=ph) for q, ph in dl_candidates],
         return_exceptions=True,
     )
-
-    fallbacks = [{"items": []}, {"data": []}, {"data": []}, {"data": []}, {"items": []}, {"items": []}]
-    news, dl_alt_r, dl_main_r, dl_simple_r, youtube, ppomppu = [
-        r if not isinstance(r, Exception) else fb
-        for r, fb in zip(results, fallbacks)
+    fallbacks = [{"items": []}, {"items": []}, {"items": []}]
+    news, youtube, ppomppu = [
+        r if not isinstance(r, Exception) else fb for r, fb in zip(results[:3], fallbacks)
     ]
-    # 데이터 포인트가 가장 많은 쿼리 결과 선택 (최소 2개 이상이어야 차트 렌더 가능)
-    if len(dl_alt_r.get("data", [])) >= 10:
-        datalab, datalab_query = dl_alt_r, dl_alt
-    elif len(dl_main_r.get("data", [])) >= 2:
-        datalab, datalab_query = dl_main_r, short_query
-    elif len(dl_simple_r.get("data", [])) >= 2:
-        datalab, datalab_query = dl_simple_r, dl_simple
-    else:
-        datalab, datalab_query = dl_main_r, short_query
+    # 앞 후보부터: 30일 중 20일 넘게 값이 있는 첫 검색어를 쓴다 (검색량이 너무 적으면 하루하루 들쭉날쭉해서 못 믿는다)
+    datalab, datalab_query = {"data": []}, dl_candidates[-1][0]
+    for (q, _), r in zip(dl_candidates, results[3:]):
+        data = [] if isinstance(r, Exception) else (r.get("data") or [])
+        if len(data) >= 20:
+            datalab, datalab_query = {"data": data}, q
+            break
 
     return {"news": news, "datalab": datalab, "youtube": youtube, "ppomppu": ppomppu, "datalab_query": datalab_query}
 

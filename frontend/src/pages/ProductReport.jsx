@@ -23,17 +23,24 @@ function fmtShortDate(str) {
   return `${parseInt(m)}월 ${parseInt(d)}일`
 }
 
-function getTrendMessage(data) {
-  if (!data || data.length < 4) return null
-  const half = Math.floor(data.length / 2)
-  const avg = arr => arr.reduce((s, d) => s + d.ratio, 0) / arr.length
-  const diff = avg(data.slice(half)) - avg(data.slice(0, half))
-  if (diff > 8) return { icon: TrendingUp, label: '관심도 상승 중', desc: '최근 검색량이 늘고 있어요', type: 'up' }
-  if (diff < -8) return { icon: TrendingDown, label: '관심도 하락 중', desc: '지금 구매하면 가격 협상에 유리해요', type: 'down' }
-  return { icon: MoveRight, label: '관심도 안정적', desc: '꾸준한 인기 제품이에요', type: 'stable' }
+// 최근 7일 평균 vs 그 전 7일 평균 — 요일이 같게 맞춰 비교해서 주말에 검색량이 빠지는 것에 흔들리지 않는다
+function weekAvg(data, weeksAgo = 0) {
+  const end = data.length - weeksAgo * 7
+  const part = data.slice(Math.max(0, end - 7), end)
+  return part.length ? part.reduce((s, d) => s + d.ratio, 0) / part.length : null
 }
 
-function TrendChart({ data }) {
+function getTrendMessage(data) {
+  if (!data || data.length < 14) return null
+  const cur = weekAvg(data, 0), prev = weekAvg(data, 1)
+  if (!prev) return null
+  const pct = Math.round(((cur - prev) / prev) * 100)
+  if (pct >= 15) return { icon: TrendingUp, label: `관심도 상승 (+${pct}%)`, desc: '최근 7일 검색량이 그 전 7일보다 늘었어요', type: 'up' }
+  if (pct <= -15) return { icon: TrendingDown, label: `관심도 하락 (${pct}%)`, desc: '최근 7일 검색량이 그 전 7일보다 줄었어요', type: 'down' }
+  return { icon: MoveRight, label: '관심도 비슷함', desc: '최근 7일 검색량이 그 전 7일과 비슷해요', type: 'stable' }
+}
+
+function TrendChart({ data, keyword }) {
   if (!data || data.length < 2) {
     return <p className={styles.noData}>트렌드 데이터 없음</p>
   }
@@ -100,7 +107,7 @@ function TrendChart({ data }) {
               <span key={i}>{data[i].period.slice(5)}</span>
             ))}
           </div>
-          <p className={styles.chartDesc}>최근 30일 · 네이버 검색 관심도 기준 (최고점 = 100)</p>
+          <p className={styles.chartDesc}>최근 30일 · 네이버 데이터랩{keyword ? ` · 검색어 "${keyword}"` : ''} · 30일 중 가장 많이 검색한 날 = 100 · 주말에는 검색량이 줄어요</p>
         </div>
       </div>
     </div>
@@ -550,9 +557,8 @@ export default function ProductReport() {
   const effectiveLink   = bestPrice?.link  ?? product.link
   const effectiveSource = bestPrice?.source
     ?? (product.mallName === '다나와 최저가비교' ? '다나와' : product.mallName === '에누리 최저가비교' ? '에누리' : '네이버')
-  const currentTrend   = trendData.length > 0
-    ? Math.round(trendData[trendData.length - 1].ratio)
-    : null
+  // 하루 값은 주말에 크게 빠져서 (토요일 17 · 평일 50) 최근 7일 평균을 점수로 쓴다
+  const currentTrend   = trendData.length >= 7 ? Math.round(weekAvg(trendData)) : null
   const trendMsg = getTrendMessage(trendData)
 
   function toggleFav() {
@@ -696,13 +702,13 @@ export default function ProductReport() {
               <h2 className={styles.sectionTitle}>검색 관심도 트렌드</h2>
               {currentTrend !== null && (
                 <div className={styles.trendScore}>
-                  <span className={styles.trendScoreLabel}>최근 관심도&nbsp;</span>
+                  <span className={styles.trendScoreLabel}>최근 7일 평균&nbsp;</span>
                   <span className={styles.trendScoreNum}>{currentTrend}</span>
                   <span className={styles.trendScoreLabel}>&nbsp;/ 100</span>
                 </div>
               )}
             </div>
-            <TrendChart data={trendData} />
+            <TrendChart data={trendData} keyword={reportData?.datalab_query} />
             {trendMsg && (
               <div className={`${styles.trendMsg} ${styles[`trendMsg_${trendMsg.type}`]}`}>
                 <span className={styles.trendMsgIcon}><trendMsg.icon size="1em" /></span>
