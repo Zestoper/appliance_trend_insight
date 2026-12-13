@@ -82,11 +82,13 @@
 }
 
 /* ── 카테고리 ── */
-.cats { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; padding: 36px 0; border-bottom: 1px solid var(--ln); }
+/* PC: 첫 칸은 왼쪽 끝 · 마지막 칸은 오른쪽 끝에 맞춘다 (검색창 · 카드 줄과 같은 선) */
+.cats { display: flex; justify-content: space-between; gap: 12px; padding: 36px 0; border-bottom: 1px solid var(--ln); }
+.cats > * { width: 64px; flex: none; white-space: nowrap; }
 .cat { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--ink) !important; }
 .catIcon { width: 64px; height: 64px; border-radius: 50%; background: var(--sky-l); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; }
 .cat:hover .catIcon { background: var(--sky); color: #0C2A44; }
-@media (max-width: 700px) { .cats { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 22px; } }
+@media (max-width: 700px) { .cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 22px; } .cats > * { width: auto; } }
 .sheetBack { position: fixed; inset: 0; background: rgba(9, 20, 36, 0.45); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sheet { background: var(--surface); border-radius: 16px; width: 100%; max-width: 560px; max-height: 80vh; overflow: auto; padding: 22px 24px; border: 1px solid var(--ln); }
 .sheetHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }

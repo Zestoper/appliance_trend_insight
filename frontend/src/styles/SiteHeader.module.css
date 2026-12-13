@@ -8,7 +8,7 @@
   font-family: var(--font);
 }
 .hidden { transform: translateY(-100%); }
-.inner { max-width: 1160px; height: 100%; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 28px; }
+.inner { max-width: 1200px; height: 100%; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 28px; }
 .header button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
 .header a { color: inherit; text-decoration: none; }
 .header :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
@@ -85,7 +85,7 @@
   .ham { display: inline-flex; }
 }
 @media (max-width: 600px) {
-  .inner { padding: 0 16px; gap: 12px; }
+  .inner { padding: 0 20px; gap: 12px; }
   .logo { font-size: 17px; }
   .userName { display: none; }
 }
