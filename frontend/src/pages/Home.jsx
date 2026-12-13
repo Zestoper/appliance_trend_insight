@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import 'pretendard/dist/web/static/pretendard-dynamic-subset.css'
 import { API_BASE } from '../config'
 import { useAuth } from '../context/AuthContext'
-import HomeHeader from '../components/home/HomeHeader'
+import Navbar from '../components/common/Navbar'
 import { isActiveBusiness } from '../utils/role'
 import {
   AiBanner, AlertCard, AnalysisSteps, CategoryRow, DealCards, HomeFooter, HomeHero, RisingBox,
@@ -41,8 +40,8 @@ export default function Home() {
   const business = isActiveBusiness(user)
 
   return (
-    <div className={s.page}>
-      <HomeHeader />
+    <div className={s.page} data-scroll-container>
+      <Navbar />
       <main>
         <HomeHero popular={popular} trackedProducts={deals?.tracked_products ?? null} />
         <div className={s.wrap}>

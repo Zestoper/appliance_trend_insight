@@ -1,499 +1,239 @@
-import { useState, useRef, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import {
+  IconChevronDown, IconClock, IconHeadset, IconMenu2, IconMoon, IconSearch,
+  IconSparkles, IconSun, IconUser, IconX, IconBuildingStore, IconReportAnalytics,
+} from '@tabler/icons-react'
 import LogoMark from './LogoMark'
-import styles from '../../styles/Navbar.module.css'
 import { useTheme } from '../../context/ThemeContext'
-import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { ArrowRight, ChevronDown, Moon, ShieldCheck, Sun } from 'lucide-react'
-import { IconHeadset } from '@tabler/icons-react'
-import { ALL_APPLIANCE_TERMS, PRODUCT_CATEGORIES } from '../../utils/applianceTerms'
+import { PRODUCT_CATEGORIES, isApplianceQuery } from '../../utils/applianceTerms'
+import { isActiveBusiness } from '../../utils/role'
+import s from '../../styles/SiteHeader.module.css'
 
-const SERVICE_ITEMS = [
-  {
-    label: '제품 비교',
-    desc: '두 제품을 나란히 비교 분석',
-    path: '/compare',
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="3" width="8" height="18" rx="2" />
-        <rect x="14" y="3" width="8" height="18" rx="2" />
-        <line x1="10" y1="8" x2="14" y2="8" />
-        <line x1="10" y1="12" x2="14" y2="12" />
-        <line x1="10" y1="16" x2="14" y2="16" />
-      </svg>
-    ),
-  },
-  {
-    label: '구매 타이밍',
-    desc: '가격 추이로 최적 구매 시점 분석',
-    path: '/timing',
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="3 17 7 11 11 14 15 8 21 14" />
-        <line x1="3" y1="21" x2="21" y2="21" />
-        <circle cx="21" cy="7" r="3" />
-      </svg>
-    ),
-  },
-  {
-    label: 'AI 추천',
-    desc: '내 조건에 딱 맞는 제품을 AI 추천',
-    path: '/recommend',
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" />
-      </svg>
-    ),
-  },
-  {
-    label: 'AI 상담원',
-    desc: '가전 구매 · 트렌드 질문에 답해 드려요',
-    path: '/chat',
-    icon: <IconHeadset size={20} stroke={1.8} />,
-  },
+// 사이트 공통 헤더 — 모든 화면이 같은 헤더를 쓴다 (메인 포함)
+const SERVICES = [
+  { to: '/timing', label: '구매 타이밍', desc: '가격 흐름으로 살 때를 확인', Icon: IconClock },
+  { to: '/recommend', label: 'AI 추천', desc: '내 조건에 맞는 제품 추천', Icon: IconSparkles },
+  { to: '/chat', label: 'AI 상담원', desc: '가전 구매 · 이용 방법 질문', Icon: IconHeadset },
 ]
+const BUSINESS = [
+  { to: '/b2b', label: '비즈니스 홈', desc: '사업자 전용 시장 흐름', Icon: IconBuildingStore },
+  { to: '/b2b/analysis', label: '제품 분석', desc: '제품별 가격 · 검색량 · 후기', Icon: IconReportAnalytics },
+]
+const ERR = '가전제품 키워드를 입력해주세요 (예: 에어컨, 냉장고)'
 
+function SearchBox({ autoFocus, onDone }) {
+  const navigate = useNavigate()
+  const [err, setErr] = useState('')
+  function submit(e) {
+    e.preventDefault()
+    const q = new FormData(e.currentTarget).get('q')?.toString().trim()
+    if (!q) return
+    if (!isApplianceQuery(q)) { setErr(ERR); return }
+    setErr('')
+    e.currentTarget.reset()
+    onDone?.()
+    navigate(`/products/${encodeURIComponent(q)}`)
+  }
+  return (
+    <form className={s.search} role="search" onSubmit={submit}>
+      <label className={s.searchBox}>
+        <IconSearch size={18} stroke={2} aria-hidden="true" />
+        <input name="q" autoFocus={autoFocus} placeholder="품목이나 모델명 검색" aria-label="가전 검색"
+          onChange={() => err && setErr('')}
+          onKeyDown={e => e.key === 'Escape' && onDone?.()} />
+      </label>
+      {err && <p className={s.searchErr} role="alert">{err}</p>}
+    </form>
+  )
+}
+
+function DropBtn({ k, label, active, drop, setDrop }) {
+  return (
+    <button className={`${s.link} ${active ? s.on : ''} ${drop === k ? s.open : ''}`}
+      aria-expanded={drop === k} aria-haspopup="true" onClick={() => setDrop(d => (d === k ? null : k))}>
+      {label}<IconChevronDown className={s.chev} size={15} stroke={2} />
+    </button>
+  )
+}
+
+function DropList({ items, go }) {
+  return (
+    <div className={s.drop} role="menu">
+      {items.map(({ to, label, desc, Icon }) => (
+        <button key={to} role="menuitem" className={s.dropItem} onClick={() => go(to)}>
+          <span className={s.dropIcon}><Icon size={19} stroke={1.8} /></span>
+          <span><b>{label}</b><small>{desc}</small></span>
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export default function Navbar() {
   const navigate = useNavigate()
-  const location = useLocation()
-  const [mode, setMode] = useState(() => localStorage.getItem('navMode') ?? 'b2c')
-  const B2B_ONLY_PATHS = ['/b2b']
-  const isB2BDash = false
-  const [isSearchOpen, setIsSearchOpen] = useState(false)
-  const [scrollProgress, setScrollProgress] = useState(0)
-  const [isHidden, setIsHidden] = useState(false)
-  const [openDropdown, setOpenDropdown] = useState(null)
-  const [searchError, setSearchError] = useState('')
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [mobileAccordion, setMobileAccordion] = useState(null)
-  const lastScrollY = useRef(0)
-  const searchInputRef = useRef(null)
-  const navRef = useRef(null)
+  const { pathname } = useLocation()
   const { isDark, toggle } = useTheme()
   const { isLoggedIn, user, logout } = useAuth()
+  const [drop, setDrop] = useState(null)        // 'cat' | 'svc' | 'biz' | null
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [panel, setPanel] = useState(false)
+  const [acc, setAcc] = useState(null)          // 모바일 펼친 묶음
+  const [hidden, setHidden] = useState(false)
+  const [lastPath, setLastPath] = useState(pathname)
+  const ref = useRef(null)
+  const lastY = useRef(0)
 
+  const business = isActiveBusiness(user) || user?.role === 'admin'
+  const isHome = pathname === '/'
+  const name = user?.nickname || user?.company_name || user?.email?.split('@')[0]
+
+  // 화면을 옮기면 열린 메뉴를 닫고 헤더를 다시 보인다 (렌더 중에 맞춘다)
+  if (lastPath !== pathname) {
+    setLastPath(pathname); setDrop(null); setPanel(false); setSearchOpen(false); setHidden(false)
+  }
+
+  // 아래로 스크롤하면 헤더를 숨기고 위로 올리면 다시 보인다
   useEffect(() => {
-    if (!user) {
-      // 로그아웃 시 플래그 초기화
-      sessionStorage.removeItem('navModeSet')
-      return
-    }
-    // 이미 이번 세션에서 자동 감지했으면 재실행 안 함
-    // (B2B 유저가 수동으로 B2C 전환 후 페이지 이동해도 유지됨)
-    if (sessionStorage.getItem('navModeSet')) return
-
-    if (user.user_type === 'b2b' && (user.status ?? 'active') === 'active') {
-      setMode('b2b')
-      localStorage.setItem('navMode', 'b2b')
-    } else if (user.role !== 'admin') {   // 개인 회원 · 승인 전/거절된 사업자 → 개인 기능부터
-      setMode('b2c')
-      localStorage.setItem('navMode', 'b2c')
-    }
-    sessionStorage.setItem('navModeSet', '1')
-  }, [user])
-
-  // 라우트 이동 시 항상 네비바 표시, 모바일 메뉴 닫기
-  useEffect(() => {
-    setIsHidden(false)
-    setMenuOpen(false)
-  }, [location.pathname])
-
-  useEffect(() => {
-    const container = document.querySelector('[data-scroll-container]')
+    const box = document.querySelector('[data-scroll-container]')
+    const target = box ?? window
     const onScroll = () => {
-      const scrollTop = container ? container.scrollTop : window.scrollY
-      const scrollHeight = container ? container.scrollHeight : document.body.scrollHeight
-      const clientHeight = container ? container.clientHeight : window.innerHeight
-      setScrollProgress(Math.round((scrollTop / Math.max(scrollHeight - clientHeight, 1)) * 100))
-      const delta = scrollTop - lastScrollY.current
-      if (Math.abs(delta) >= 4) {
-        setIsHidden(delta > 0 && scrollTop > 100)
-        lastScrollY.current = scrollTop
-      }
+      const y = box ? box.scrollTop : window.scrollY
+      const d = y - lastY.current
+      if (Math.abs(d) < 6) return
+      setHidden(d > 0 && y > 120)
+      lastY.current = y
     }
-    if (container) {
-      container.addEventListener('scroll', onScroll)
-      return () => container.removeEventListener('scroll', onScroll)
-    }
-    window.addEventListener('scroll', onScroll)
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [location.pathname])
-
-  // 드롭다운 열릴 때 스크롤 잠금
-  useEffect(() => {
-    const container = document.querySelector('[data-scroll-container]')
-    const target = container ?? document.body
-    if (openDropdown !== null) {
-      target.style.overflow = 'hidden'
-    } else {
-      target.style.overflow = ''
-    }
-    return () => { target.style.overflow = '' }
-  }, [openDropdown])
+    target.addEventListener('scroll', onScroll, { passive: true })
+    return () => target.removeEventListener('scroll', onScroll)
+  }, [pathname])
 
   useEffect(() => {
-    function handleClickOutside(e) {
-      if (navRef.current && !navRef.current.contains(e.target)) {
-        setOpenDropdown(null)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+    if (!drop) return
+    const close = e => { if (!ref.current?.contains(e.target)) setDrop(null) }
+    const esc = e => e.key === 'Escape' && setDrop(null)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [drop])
 
-  function openSearch() {
-    setIsSearchOpen(true)
-    setTimeout(() => searchInputRef.current?.focus(), 60)
-  }
-
-  function closeSearch() {
-    setIsSearchOpen(false)
-    if (searchInputRef.current) searchInputRef.current.value = ''
-  }
-
-  function handleNavSearch(e) {
-    if (e.nativeEvent.isComposing) return
-    if (e.key === 'Enter') {
-      const q = searchInputRef.current?.value.trim()
-      if (!q) return
-      const isAppliance = ALL_APPLIANCE_TERMS.some(t => q.includes(t) || t.includes(q))
-      if (!isAppliance) {
-        setSearchError('가전제품 키워드를 입력해주세요 (예: 에어컨, 냉장고)')
-        return
-      }
-      setSearchError('')
-      setOpenDropdown(null)
-      closeSearch()
-      navigate(`/products/${encodeURIComponent(q)}`)
-    }
-    setSearchError('')
-  }
-
-  function toggleDropdown(key) {
-    setOpenDropdown(prev => (prev === key ? null : key))
-  }
+  const on = (...paths) => paths.some(p => (p === '/' ? pathname === '/' : pathname.startsWith(p)))
+  const go = to => { setDrop(null); setPanel(false); navigate(to) }
+  const alertTo = isLoggedIn ? '/mypage' : '/login'
 
   return (
     <>
-      {!isB2BDash && (
-        <div className={styles.progressBar}>
-          <div className={styles.progressFill} style={{ width: `${scrollProgress}%` }} />
-        </div>
-      )}
+      <header ref={ref} className={`${s.header} ${hidden && !panel && !drop ? s.hidden : ''}`}>
+        <div className={s.inner}>
+          <Link to="/" className={s.logo} aria-label="가전무쌍 홈">
+            <LogoMark size={28} />가전무쌍
+          </Link>
 
-      <div
-        ref={navRef}
-        className={`${styles.navOuter} ${isHidden && !isB2BDash ? styles.navHidden : ''} ${isB2BDash ? styles.navOuterStatic : ''}`}
-      >
-        <nav className={styles.navbar}>
-
-          <div className={styles.logo}
-            onClick={() => navigate(mode === 'b2b' ? '/b2b' : '/')}
-            style={{ cursor: 'pointer' }}>
-            <LogoMark className={styles.logoIcon} />
-            <span className={styles.logoText}>가전무쌍</span>
-            {mode === 'b2b' && <span className={styles.b2bBadge}>B2B</span>}
-          </div>
-
-          <ul className={styles.navItems}>
-            <li
-              className={`${styles.navItem} ${openDropdown === 'product' ? styles.navItemActive : ''}`}
-              onClick={() => toggleDropdown('product')}
-            >
-              제품
-              <span className={`${styles.navCaret} ${openDropdown === 'product' ? styles.navCaretOpen : ''}`}><ChevronDown size="1em" /></span>
-            </li>
-            <li
-              className={`${styles.navItem} ${openDropdown === 'service' ? styles.navItemActive : ''}`}
-              onClick={() => toggleDropdown('service')}
-            >
-              서비스
-              <span className={`${styles.navCaret} ${openDropdown === 'service' ? styles.navCaretOpen : ''}`}><ChevronDown size="1em" /></span>
-            </li>
-            <li
-              className={styles.navItem}
-              onClick={() => { setOpenDropdown(null); navigate('/trend') }}
-            >
-              트렌드
-            </li>
-            {mode === 'b2b' && (
-              <li
-                className={styles.navItem}
-                onClick={() => { setOpenDropdown(null); navigate('/b2b/analysis') }}
-              >
-                B2B 분석
-              </li>
-            )}
-          </ul>
-
-          <div className={styles.navRight}>
-            {/* 모바일 전용: 로그인 상태 표시 */}
-            {isLoggedIn ? (
-              <button className={styles.mobileUserBtn} onClick={logout}>
-                로그아웃
-              </button>
-            ) : (
-              <button className={styles.mobileUserBtn} onClick={() => navigate('/login')}>
-                로그인
-              </button>
-            )}
-
-            {/* 모바일 햄버거 */}
-            <button
-              className={styles.hamburger}
-              onClick={() => setMenuOpen(o => !o)}
-              aria-label="메뉴"
-            >
-              <span className={`${styles.hamburgerLine} ${menuOpen ? styles.hamburgerTop : ''}`} />
-              <span className={`${styles.hamburgerLine} ${menuOpen ? styles.hamburgerMid : ''}`} />
-              <span className={`${styles.hamburgerLine} ${menuOpen ? styles.hamburgerBot : ''}`} />
-            </button>
-
-            <div className={`${styles.searchToggle} ${isSearchOpen ? styles.searchOpen : ''}`}>
-              <button className={styles.searchIconBtn} onClick={openSearch} aria-label="검색">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <circle cx="11" cy="11" r="7" />
-                  <line x1="16.5" y1="16.5" x2="22" y2="22" />
-                </svg>
-              </button>
-              <input
-                ref={searchInputRef}
-                className={styles.searchInput}
-                placeholder="제품 검색..."
-                onBlur={closeSearch}
-                onKeyDown={handleNavSearch}
-              />
-              <button
-                className={styles.searchCloseBtn}
-                onMouseDown={e => e.preventDefault()}
-                onClick={closeSearch}
-                aria-label="닫기"
-              >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-            {searchError && (
-              <div className={styles.searchError}>{searchError}</div>
-            )}
-
-            <div className={styles.toggle}>
-              <div className={`${styles.toggleSlider} ${mode === 'b2b' ? styles.toggleSliderRight : ''}`} />
-              <button
-                onClick={() => {
-                  setMode('b2c')
-                  localStorage.setItem('navMode', 'b2c')
-                  navigate('/', { replace: true })
-                }}
-                className={`${styles.toggleBtn} ${mode === 'b2c' ? styles.toggleBtnActive : ''}`}
-              >
-                개인
-              </button>
-              <button
-                onClick={() => {
-                  setMode('b2b')
-                  localStorage.setItem('navMode', 'b2b')
-                  navigate('/b2b', { replace: true })
-                }}
-                className={`${styles.toggleBtn} ${mode === 'b2b' ? styles.toggleBtnActive : ''}`}
-              >
-                기업
-              </button>
-            </div>
-
-            <button
-              className={`${styles.themeToggle} ${isDark ? '' : styles.themeLightMode}`}
-              onClick={toggle}
-              aria-label="테마 전환"
-            >
-              <span className={`${styles.themeThumb} ${isDark ? '' : styles.themeThumbRight}`}>
-                {isDark ? <Moon size="1em" /> : <Sun size="1em" />}
-              </span>
-            </button>
-
-            {isLoggedIn ? (
-              <div className={styles.userWrap}>
-                {user?.role === 'admin' && (
-                  <button className={styles.adminBtn} onClick={() => navigate('/admin')}>
-                   <ShieldCheck size="1em" /> 관리자
-                  </button>
-                )}
-                <span className={styles.userName} onClick={() => navigate('/mypage')} style={{ cursor: 'pointer' }}>
-                  {user?.nickname || user?.company_name || user?.email}
-                </span>
-                <button className={styles.logoutBtn} onClick={logout}>로그아웃</button>
-              </div>
-            ) : (
-              <button className={styles.ctaBtn} onClick={() => navigate('/login')}>
-               시작하기 <ArrowRight size="1em" />
-              </button>
-            )}
-          </div>
-
-        </nav>
-
-        {/* ── 모바일 메뉴 ── */}
-        {menuOpen && (
-          <div className={styles.mobileMenu}>
-            <div className={styles.mobileMenuInner}>
-
-              {/* 모드 전환 */}
-              <div className={styles.mobileToggle}>
-                <button
-                  className={`${styles.mobileToggleBtn} ${mode === 'b2c' ? styles.mobileToggleActive : ''}`}
-                  onClick={() => { setMode('b2c'); localStorage.setItem('navMode','b2c'); navigate('/') }}
-                >개인</button>
-                <button
-                  className={`${styles.mobileToggleBtn} ${mode === 'b2b' ? styles.mobileToggleActive : ''}`}
-                  onClick={() => { setMode('b2b'); localStorage.setItem('navMode','b2b'); navigate('/b2b') }}
-                >기업 B2B</button>
-              </div>
-
-              {/* 제품 카테고리 아코디언 */}
-              <div className={styles.mobileSection}>
-                <button
-                  className={styles.mobileSectionHead}
-                  onClick={() => setMobileAccordion(a => a === 'product' ? null : 'product')}
-                >
-                  제품 카테고리
-                  <span className={mobileAccordion === 'product' ? styles.mobileCaretOpen : styles.mobileCaret}><ChevronDown size="1em" /></span>
-                </button>
-                {mobileAccordion === 'product' && (
-                  <div className={styles.mobileAccordionBody}>
-                    {PRODUCT_CATEGORIES.map(cat => (
-                      <div key={cat.name} className={styles.mobileCatGroup}>
-                        <p className={styles.mobileCatName}>{cat.name}</p>
-                        <div className={styles.mobileCatItems}>
-                          {cat.items.map(item => (
-                            <button key={item} className={styles.mobileCatItem}
-                              onClick={() => { setMenuOpen(false); navigate(`/products/${item}`) }}>
-                              {item}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* 서비스 */}
-              <div className={styles.mobileSection}>
-                <button
-                  className={styles.mobileSectionHead}
-                  onClick={() => setMobileAccordion(a => a === 'service' ? null : 'service')}
-                >
-                  서비스
-                  <span className={mobileAccordion === 'service' ? styles.mobileCaretOpen : styles.mobileCaret}><ChevronDown size="1em" /></span>
-                </button>
-                {mobileAccordion === 'service' && (
-                  <div className={styles.mobileAccordionBody}>
-                    {SERVICE_ITEMS.map(item => (
-                      <button key={item.path} className={styles.mobileServiceItem}
-                        onClick={() => { setMenuOpen(false); navigate(item.path) }}>
-                        <span className={styles.mobileServiceIcon}>{item.icon}</span>
-                        <span>
-                          <span className={styles.mobileServiceLabel}>{item.label}</span>
-                          <span className={styles.mobileServiceDesc}>{item.desc}</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* 트렌드 */}
-              <div className={styles.mobileSection}>
-                <button className={styles.mobileSectionHead}
-                  onClick={() => { setMenuOpen(false); navigate('/trend') }}>
-                  트렌드
-                </button>
-              </div>
-
-              {/* B2B (b2b 모드일 때) */}
-              {mode === 'b2b' && (
-                <div className={styles.mobileSection}>
-                  <button className={styles.mobileSectionHead}
-                    onClick={() => { setMenuOpen(false); navigate('/b2b/analysis') }}>
-                    B2B 분석
-                  </button>
+          <nav className={s.menu} aria-label="주 메뉴">
+            <Link to="/" className={`${s.link} ${on('/') ? s.on : ''}`}>홈</Link>
+            <div className={s.item}>
+              <DropBtn drop={drop} setDrop={setDrop} k="cat" label="카테고리" active={on('/products', '/report')} />
+              {drop === 'cat' && (
+                <div className={`${s.drop} ${s.dropWide}`} role="menu">
+                  {PRODUCT_CATEGORIES.map(g => (
+                    <div key={g.name}>
+                      <h4>{g.name}</h4>
+                      {g.items.map(it => (
+                        <button key={it} role="menuitem" onClick={() => go(`/products/${encodeURIComponent(it)}`)}>{it}</button>
+                      ))}
+                    </div>
+                  ))}
                 </div>
               )}
-
-              {/* 하단: 테마 + 로그인/로그아웃 */}
-              <div className={styles.mobileBottom}>
-                <button
-                  className={`${styles.themeToggle} ${isDark ? '' : styles.themeLightMode}`}
-                  onClick={toggle}
-                >
-                  <span className={`${styles.themeThumb} ${isDark ? '' : styles.themeThumbRight}`}>
-                    {isDark ? <Moon size="1em" /> : <Sun size="1em" />}
-                  </span>
-                </button>
-                {isLoggedIn ? (
-                  <>
-                    <span className={styles.mobileUserName}
-                      onClick={() => { setMenuOpen(false); navigate('/mypage') }}>
-                      {user?.nickname || user?.company_name || user?.email}
-                    </span>
-                    <button className={styles.logoutBtn} onClick={logout}>로그아웃</button>
-                  </>
-                ) : (
-                  <button className={styles.ctaBtn} onClick={() => { setMenuOpen(false); navigate('/login') }}>
-                   시작하기 <ArrowRight size="1em" />
-                  </button>
-                )}
-              </div>
-
             </div>
-          </div>
-        )}
-
-        <div className={`${styles.dropdown} ${openDropdown === 'product' ? styles.dropdownOpen : ''}`}>
-          <div className={styles.dropdownGrid}>
-            {PRODUCT_CATEGORIES.map(cat => (
-              <div key={cat.name} className={styles.dropdownCol}>
-                <p className={styles.dropdownCatName}>{cat.name}</p>
-                <ul className={styles.dropdownItems}>
-                  {cat.items.map(item => (
-                    <li
-                      key={item}
-                      className={styles.dropdownItem}
-                      onClick={() => { setOpenDropdown(null); navigate(`/products/${item}`) }}
-                    >
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+            <Link to="/trend" className={`${s.link} ${on('/trend') ? s.on : ''}`}>트렌드</Link>
+            <Link to="/compare" className={`${s.link} ${on('/compare') ? s.on : ''}`}>제품 비교</Link>
+            <Link to={alertTo} className={`${s.link} ${on('/mypage') ? s.on : ''}`}>가격 알림</Link>
+            <div className={s.item}>
+              <DropBtn drop={drop} setDrop={setDrop} k="svc" label="서비스" active={on('/timing', '/recommend', '/chat')} />
+              {drop === 'svc' && <DropList items={SERVICES} go={go} />}
+            </div>
+            {business && (
+              <div className={s.item}>
+                <DropBtn drop={drop} setDrop={setDrop} k="biz" label={<>비즈니스<span className={s.bizTag}>사업자</span></>} active={on('/b2b')} />
+                {drop === 'biz' && <DropList items={BUSINESS} go={go} />}
               </div>
-            ))}
+            )}
+          </nav>
+
+          <div className={s.right}>
+            {!isHome && (
+              <span className={s.desktopOnly}>
+                {searchOpen
+                  ? <SearchBox autoFocus onDone={() => setSearchOpen(false)} />
+                  : <button className={s.iconBtn} onClick={() => setSearchOpen(true)} aria-label="검색"><IconSearch size={20} stroke={1.8} /></button>}
+              </span>
+            )}
+            <button className={s.iconBtn} onClick={toggle} aria-label={isDark ? '라이트 모드' : '다크 모드'}>
+              {isDark ? <IconSun size={20} stroke={1.8} /> : <IconMoon size={20} stroke={1.8} />}
+            </button>
+            {isLoggedIn ? (
+              <>
+                {user?.role === 'admin' && <Link to="/admin" className={`${s.textBtn} ${s.desktopOnly}`}>관리자</Link>}
+                <button className={s.userBtn} onClick={() => navigate('/mypage')} aria-label="마이페이지">
+                  <span className={s.avatar}><IconUser size={16} stroke={1.8} /></span>
+                  <span className={s.userName}>{name}</span>
+                  <span className={s.userType}>{isActiveBusiness(user) ? '사업자' : user?.role === 'admin' ? '관리자' : '개인'}</span>
+                </button>
+                <button className={`${s.textBtn} ${s.desktopOnly}`} onClick={logout}>로그아웃</button>
+              </>
+            ) : (
+              <Link to="/login" className={s.loginBtn}>로그인</Link>
+            )}
+            <button className={`${s.iconBtn} ${s.ham}`} onClick={() => setPanel(p => !p)} aria-label="메뉴" aria-expanded={panel}>
+              {panel ? <IconX size={22} stroke={1.8} /> : <IconMenu2 size={22} stroke={1.8} />}
+            </button>
           </div>
         </div>
+      </header>
 
-        <div className={`${styles.dropdown} ${openDropdown === 'service' ? styles.dropdownOpen : ''}`}>
-          <div className={styles.dropdownServiceGrid}>
-            {SERVICE_ITEMS.map(item => (
-              <div
-                key={item.path}
-                className={styles.serviceCard}
-                onClick={() => { setOpenDropdown(null); navigate(item.path, B2B_ONLY_PATHS.includes(location.pathname) ? { replace: true } : {}) }}
-              >
-                <div className={styles.serviceCardIcon}>{item.icon}</div>
-                <div>
-                  <p className={styles.serviceCardLabel}>{item.label}</p>
-                  <p className={styles.serviceCardDesc}>{item.desc}</p>
+      {panel && (
+        <nav className={s.panel} aria-label="모바일 메뉴">
+          <div className={s.panelSearch}><SearchBox onDone={() => setPanel(false)} /></div>
+          <button className={s.pRow} onClick={() => go('/')}>홈</button>
+          <button className={s.pRow} onClick={() => setAcc(a => (a === 'cat' ? null : 'cat'))} aria-expanded={acc === 'cat'}>
+            카테고리<IconChevronDown size={18} style={{ transform: acc === 'cat' ? 'rotate(180deg)' : undefined }} />
+          </button>
+          {acc === 'cat' && (
+            <div className={s.pSub}>
+              {PRODUCT_CATEGORIES.map(g => (
+                <div key={g.name}>
+                  <h4>{g.name}</h4>
+                  <div className={s.pChips}>
+                    {g.items.map(it => <button key={it} onClick={() => go(`/products/${encodeURIComponent(it)}`)}>{it}</button>)}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+          )}
+          <button className={s.pRow} onClick={() => go('/trend')}>트렌드</button>
+          <button className={s.pRow} onClick={() => go('/compare')}>제품 비교</button>
+          <button className={s.pRow} onClick={() => go(alertTo)}>가격 알림</button>
+          {SERVICES.map(({ to, label }) => (
+            <button key={to} className={s.pRow} onClick={() => go(to)}>{label}</button>
+          ))}
+          {business && BUSINESS.map(({ to, label }) => (
+            <button key={to} className={s.pRow} onClick={() => go(to)}><span>{label}<span className={s.bizTag}>사업자</span></span></button>
+          ))}
+          <div className={s.pFoot}>
+            {isLoggedIn ? (
+              <>
+                <button className={s.textBtn} onClick={() => go('/mypage')}>마이페이지</button>
+                {user?.role === 'admin' && <button className={s.textBtn} onClick={() => go('/admin')}>관리자</button>}
+                <button className={s.textBtn} onClick={() => { setPanel(false); logout() }}>로그아웃</button>
+              </>
+            ) : (
+              <button className={s.loginBtn} onClick={() => go('/login')}>로그인</button>
+            )}
           </div>
-        </div>
-
-      </div>
+        </nav>
+      )}
     </>
   )
 }
