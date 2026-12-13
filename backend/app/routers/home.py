@@ -32,35 +32,56 @@ _DEALS_TTL = 30 * 60
 _deals_cache: dict = {}
 
 
-async def _lookup_meta(keys: list[str]) -> dict[str, dict]:
-    """다나와 검색 결과 저장소에서 제품 사진 · 브랜드 · 품목을 찾는다 (없으면 그 칸은 비운다)."""
+async def _lookup_meta(deals: list[dict]) -> dict[str, dict]:
+    """제품 사진 · 브랜드 · 품목을 찾는다 (없으면 그 칸은 비운다).
+
+    1) product_meta (매일 가격 수집 때 같이 저장)
+    2) 없으면 다나와 · 에누리 검색 결과 저장소(search_store)에서 상품 번호 → 상품 이름 순서로 찾는다
+    """
     from app.config import CATEGORY_RULES
     from app.database import fetchall
-    out: dict[str, dict] = {}
-    for key in keys:
-        try:
-            rows = await fetchall(
-                "SELECT query, items FROM search_store WHERE items LIKE %s ORDER BY updated_at DESC LIMIT 3",
-                (f'%"id": "{key}"%',),
-            )
-        except Exception as e:
-            logger.warning("[home] 제품 정보 조회 실패 [%s]: %s", key, e)
+    from app.services.product_meta import load_meta
+
+    keys = [d["product_key"] for d in deals]
+    out: dict[str, dict] = {k: dict(v) for k, v in (await load_meta(keys)).items()}
+
+    def done(k: str) -> bool:
+        m = out.get(k, {})
+        return bool(m.get("image") and m.get("brand") and m.get("category"))
+
+    for d in deals:
+        key, name = d["product_key"], d["name"]
+        if done(key):
             continue
-        for r in rows:
-            try:
-                items = json.loads(r["items"])
-            except ValueError:
-                continue
-            it = next((i for i in items if str(i.get("id")) == key), None)
-            if not it:
-                continue
-            meta = out.setdefault(key, {})
-            meta.setdefault("image", it.get("image") or None)
-            meta.setdefault("brand", it.get("brand") or None)
-            if r["query"] in CATEGORY_RULES:
-                meta.setdefault("category", r["query"])
-            if meta.get("image") and meta.get("brand") and meta.get("category"):
+        # 번호로 먼저 · 못 찾으면 이름으로 (가격 이력의 이름 = 검색 결과의 title)
+        patterns = [f'%"id": {json.dumps(key)}%', f'%"title": {json.dumps(name, ensure_ascii=False)}%']
+        for pat in patterns:
+            if done(key):
                 break
+            try:
+                rows = await fetchall(
+                    "SELECT query, items FROM search_store WHERE items LIKE %s ORDER BY updated_at DESC LIMIT 3", (pat,),
+                )
+            except Exception as e:
+                logger.warning("[home] 제품 정보 조회 실패 [%s]: %s", key, e)
+                break
+            for r in rows:
+                try:
+                    items = json.loads(r["items"])
+                except ValueError:
+                    continue
+                it = next((i for i in items if str(i.get("id")) == key or i.get("title") == name), None)
+                if not it:
+                    continue
+                meta = out.setdefault(key, {})
+                if not meta.get("image") and it.get("image"):
+                    meta["image"] = it["image"]
+                if not meta.get("brand") and (it.get("brand") or it.get("maker")):
+                    meta["brand"] = it.get("brand") or it.get("maker")
+                if not meta.get("category") and r["query"] in CATEGORY_RULES:
+                    meta["category"] = r["query"]
+                if done(key):
+                    break
     return out
 
 
@@ -148,7 +169,7 @@ async def home_deals(limit: int = 4):
         return {"items": [], "tracked_products": None, "updated_at": None}
 
     deals = _pick_deals(rows, limit, fresh_since)
-    meta = await _lookup_meta([d["product_key"] for d in deals])
+    meta = await _lookup_meta(deals)
     for d in deals:
         d.update({"image": None, "brand": None, "category": None, **meta.get(d["product_key"], {})})
     latest = max((d["price_date"] for d in deals), default=None)

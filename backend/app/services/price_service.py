@@ -356,12 +356,15 @@ async def _collect_daily_prices():
             for it in valid_items[:5] + newest:
                 if it.get("id") and it["price"] > 0:
                     picks[await history_key(it)] = it
+            from app.services.product_meta import save_meta
             for pid, it in picks.items():
                 try:
                     await upsert_price(pid, it["title"], it["price"], today_str, slot)
                     done_today.add(pid)
                 except Exception:
                     pass
+                # 메인 "지금 사기 좋은 가전"에 사진 · 브랜드 · 품목을 붙이려고 같이 저장한다
+                await save_meta(pid, it.get("image"), it.get("brand") or it.get("maker"), cat)
             if newest:
                 from app.services.tracking import touch_product
                 for it in newest:
@@ -407,6 +410,8 @@ async def _collect_daily_prices():
                 match = next((it for it in items if same_model(it["title"], model)), None)
             if match and match["price"] > 0:
                 await upsert_price(pid, pname, match["price"], today_str, slot)
+                from app.services.product_meta import save_meta
+                await save_meta(pid, match.get("image"), match.get("brand") or match.get("maker"))
                 print(f"[snapshot]   제품 {pid} ({pname[:20]}): {match['price']:,}원")
         except Exception as e:
             print(f"[snapshot]   제품 {pid} 실패: {e}")
