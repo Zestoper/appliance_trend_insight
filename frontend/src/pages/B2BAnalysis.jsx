@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import { useAuth } from '../context/AuthContext'
@@ -211,6 +211,70 @@ function PriceHistoryChart({ history }) {
   )
 }
 
+// 분석 기다리는 동안: 실제로 걸린 시간과 지금 모으는 것들을 보여 준다 (가짜 진행률은 쓰지 않는다)
+function AnalyzeWait() {
+  const [sec, setSec] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setSec(v => v + 1), 1000)
+    return () => clearInterval(t)
+  }, [])
+  return (
+    <div className={s.waitBox}>
+      <p className={s.waitTitle}>선택하신 상품을 분석하고 있어요 <span>{sec}초</span></p>
+      <p className={s.waitDesc}>판매처 가격 · 검색량 추이 · 실사용 후기 · 비슷한 제품을 한 번에 모으고 있어요. 보통 30~40초 걸려요.</p>
+    </div>
+  )
+}
+
+function IdleCol({ title, rows, showPct, onPick }) {
+  return (
+    <div className={s.idleCol}>
+      <h3>{title}</h3>
+      <ol>
+        {rows.map(r => (
+          <li key={r.name}>
+            <button onClick={() => onPick(r.name)}>
+              <b>{r.rank}</b>
+              <span>{r.name}</span>
+              {r.group && <small>{r.group}</small>}
+              {showPct && r.pct != null && <em>+{r.pct}%</em>}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+// 검색 전 빈 화면: 네이버 데이터랩 최근 7일 검색량 급상승 · 인기 품목 (메인과 같은 실제 데이터 · 없으면 숨김)
+function RisingIdle({ onPick }) {
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    let off = false
+    fetch(`${API_BASE}/api/home/rising`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (!off) setData(d) })
+      .catch(() => {})
+    return () => { off = true }
+  }, [])
+  const rise = data?.rise?.['전체'] || []
+  const pop = data?.pop?.['전체'] || []
+  if (!rise.length && !pop.length) return null
+  const day = iso => (iso ? `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일` : '')
+  return (
+    <section className={s.idle}>
+      <div className={s.idleHead}>
+        <h2>지금 검색량이 움직이는 품목</h2>
+        <span>{day(data.period?.start)}~{day(data.period?.end)} · {data.source} · 누르면 바로 검색해요</span>
+      </div>
+      <div className={s.idleGrid}>
+        {rise.length > 0 && <IdleCol title="급상승 (전주 대비)" rows={rise} showPct onPick={onPick} />}
+        {pop.length > 0 && <IdleCol title="많이 찾는 품목" rows={pop} onPick={onPick} />}
+      </div>
+    </section>
+  )
+}
+
 export default function B2BAnalysis() {
   const navigate = useNavigate()
   const { user, token } = useAuth()
@@ -271,7 +335,9 @@ export default function B2BAnalysis() {
     if (!force) setData(null)
     try {
       const res  = await fetch(
-        `${API_BASE}/api/b2b/search-analysis?q=${encodeURIComponent(product.title)}&hint=${encodeURIComponent(query)}${force ? '&force=true' : ''}`,
+        `${API_BASE}/api/b2b/search-analysis?q=${encodeURIComponent(product.title)}&hint=${encodeURIComponent(query)}`
+          + (product.price ? `&price=${product.price}` : '') + (product.link ? `&link=${encodeURIComponent(product.link)}` : '')
+          + (force ? '&force=true' : ''),
         { headers: { Authorization: `Bearer ${token}` } },
       )
       const json = await res.json()
@@ -371,7 +437,6 @@ export default function B2BAnalysis() {
 
           {/* ── 헤더 + 검색 ── */}
           <div className={s.header}>
-            <span className={s.badge}>B2B 분석</span>
             <h1 className={s.title}>제품 검색 기반 시장 분석</h1>
             <p className={s.subtitle}>제품명을 검색해 목록에서 정확한 상품을 고르면 그 상품 하나에 대한 분석을 보여드립니다</p>
           </div>
@@ -398,6 +463,9 @@ export default function B2BAnalysis() {
                     </button>
                   ))}
                 </div>
+              )}
+              {!products && !searching && !error && (
+                <RisingIdle onPick={w => { setQuery(w); searchProducts(w) }} />
               )}
             </>
           )}
@@ -515,7 +583,7 @@ export default function B2BAnalysis() {
           {loading && (
             <div className={s.loadingWrap}>
               <div className={s.spinner} />
-              <p>선택하신 상품 분석 중... (시장 현황·리뷰·트렌드·가격 동시 수집)</p>
+              <AnalyzeWait />
             </div>
           )}
 
