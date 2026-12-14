@@ -295,7 +295,7 @@ async def answer_agent(query: str, base: QueryConditions, rag, target: str,
         "h": cond.household, "s": cond.extras.get("sort"),
         "shown": (context or {}).get("shown_titles", [])[-3:],
     }, ensure_ascii=False, sort_keys=True)
-    cache_key = "chat:v4:agent:" + hashlib.md5(key_src.encode("utf-8")).hexdigest()
+    cache_key = "chat:v5:agent:" + hashlib.md5(key_src.encode("utf-8")).hexdigest()
     cached = await _cache_get(cache_key)
     if cached and _cacheable(cached.get("report")):
         return {**cached, "answered_by": "cache", "_cond": cond}
@@ -313,6 +313,9 @@ async def answer_agent(query: str, base: QueryConditions, rag, target: str,
     sources = [{"rank": i, "text": f"[상품] {p['title']} | {p['price']:,}원"} for i, p in enumerate(products, 1)]
     sources += [{"rank": len(sources) + i, "text": c} for i, c in enumerate(data.get("reviews") or [], 1)]
     result = {"report": report, "sources": sources, "answered_by": "agent"}
+    if products:
+        from app.services.chat_templates import product_cards
+        result["products"] = await product_cards(products, cond.category)
     if products:
         prices = [p["price"] for p in products]
         result["_shown"] = {"shown_min": min(prices), "shown_max": max(prices),

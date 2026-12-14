@@ -38,6 +38,9 @@ CATEGORY_ALIASES: dict[str, list[str]] = {
     "전기히터": ["히터", "온풍기"],
     "커피머신": ["커피메이커", "에스프레소머신", "캡슐커피"],
     "믹서기": ["블렌더", "믹서"],
+    "헤어드라이어": ["드라이기", "드라이어", "헤어드라이기", "헤어 드라이어", "머리말리는"],
+    "의류관리기": ["스타일러", "에어드레서"],
+    "정수기": ["냉온정수기", "직수정수기"],
     "전기포트": ["커피포트", "주전자"],
 }
 
@@ -138,6 +141,30 @@ def _nospace(text: str) -> str:
 
 
 # ── 카테고리 · 브랜드 찾기 ────────────────────────────────────────
+
+def find_categories(text: str) -> list[str]:
+    """문장에 나온 카테고리를 나온 순서대로 모두 (오타 보정 없이 정확히 포함된 것만).
+    "6평 에어컨이랑 제습기 알려줘" → ["에어컨", "제습기"] — 한 번에 여러 품목을 물을 때 쓴다."""
+    ns = _nospace(text).lower()
+    candidates: list[tuple[str, str]] = []
+    for cat in _categories():
+        candidates.append((cat.lower().replace(" ", ""), cat))
+        for alias in CATEGORY_ALIASES.get(cat, []):
+            candidates.append((alias.lower().replace(" ", ""), cat))
+    candidates.sort(key=lambda x: len(x[0]), reverse=True)
+    found: list[tuple[int, str]] = []
+    for word, cat in candidates:
+        if not word:
+            continue
+        i = ns.find(word)
+        while i != -1:
+            if not any(c == cat for _, c in found):
+                found.append((i, cat))
+            # 긴 이름으로 잡은 자리는 지워서 짧은 이름이 또 잡히지 않게 (세탁건조기 안의 건조기)
+            ns = ns[:i] + " " * len(word) + ns[i + len(word):]
+            i = ns.find(word)
+    return [c for _, c in sorted(found)]
+
 
 def find_category(text: str) -> tuple[str | None, bool]:
     """(카테고리, 오타보정여부) 반환. 공백을 지운 문장에서 찾으므로 띄어쓰기는 무시된다."""
@@ -287,6 +314,12 @@ def extract_price(text: str) -> tuple[int | None, int | None]:
 
 # ── 가구 · 의도 ───────────────────────────────────────────────────
 
+def extract_pyeong(text: str) -> int | None:
+    """"6평" · "18평형" · "6 평에" → 6 · 18 (평수 — 에어컨 · 공기청정기 · 제습기 고를 때)"""
+    m = re.search(r"(\d{1,2})\s*평", text)
+    return int(m.group(1)) if m and 1 <= int(m.group(1)) <= 99 else None
+
+
 def extract_household(text: str) -> int | None:
     ns = _nospace(text)
     if re.search(r"혼자|자취|1인|일인|원룸|싱글|오피스텔", ns):
@@ -326,7 +359,7 @@ _FOLLOWUP_KW = (r"스펙|사양|제원|특징|후기|리뷰|장단점|단점|장
 _POPULAR_KW = r"인기|많이산|많이사|많이구매|많이팔|잘팔|잘나가|베스트|판매량|대세|국민|제일많이|가장많이|1위|순위"
 
 # 직전에 보여준 상품을 기준으로 하는 상대 표현
-_CHEAPER_KW = r"더싼|더저렴|싼거|싼걸|싼제품|저렴한거|저렴한걸|저렴한제품|가격낮은|더낮은|싸게나온|덜비싼"
+_CHEAPER_KW = r"더싼|더저렴|싼거|싼걸|싼제품|저렴한거|저렴한걸|저렴한제품|가격낮은|더낮은|싸게나온|덜비싼|너무비싸|비싸서|비싸요|비싸다|비싸네|비싸잖|부담돼|부담스"
 _PRICIER_KW = r"더비싼|비싼거|비싼걸|고급|프리미엄|더좋은|상위모델|하이엔드|돈더"
 _MORE_KW = r"다른거|다른걸|다른제품|다른모델|더보여|더추천|또있|더있|말고"
 
@@ -368,6 +401,8 @@ class QueryConditions:
         if self.is_structured and self.intent in ("recommend", "price"):
             parts = [self.intent, self.category, self.brand or "-",
                      str(self.min_price or 0), str(self.max_price or 0), str(self.household or 0)]
+            if self.extras.get("pyeong"):
+                parts.append(f"py{self.extras['pyeong']}")
             if self.extras.get("popular"):
                 parts.append("pop")
             if self.extras.get("best"):
@@ -378,7 +413,7 @@ class QueryConditions:
                 import hashlib
                 ex = "|".join(sorted(self.extras["exclude"]))
                 parts.append("ex" + hashlib.md5(ex.encode("utf-8")).hexdigest()[:8])
-            return f"chat:v4:{target}:" + ":".join(parts)
+            return f"chat:v5:{target}:" + ":".join(parts)
         # 질문 문장 키라도 대화 맥락(카테고리·가구·브랜드·직전 상품)을 같이 넣는다.
         # 안 그러면 '전력효율은?'이 냉장고 대화든 에어컨 대화든 같은 캐시를 써버린다.
         ctx = ""
@@ -387,7 +422,7 @@ class QueryConditions:
             shown = "|".join(self.extras.get("prev_shown") or [])
             raw = f"{self.category}:{self.household or 0}:{self.brand or '-'}:{shown}"
             ctx = hashlib.md5(raw.encode("utf-8")).hexdigest()[:10] + ":"
-        return f"chat:v4:{target}:q:{ctx}{_nospace(self.normalized)[:200]}"
+        return f"chat:v5:{target}:q:{ctx}{_nospace(self.normalized)[:200]}"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -397,6 +432,7 @@ class QueryConditions:
         ctx = {k: getattr(self, k) for k in
                ("category", "brand", "min_price", "max_price", "household", "intent")}
         ctx["exclude_brand"] = self.extras.get("exclude_brand")
+        ctx["pyeong"] = self.extras.get("pyeong")
         return ctx
 
 
@@ -441,6 +477,9 @@ def parse_query(query: str, context: dict | None = None) -> QueryConditions:
         household=extract_household(norm),
         intent=detect_intent(norm, lo is not None or hi is not None),
     )
+    pyeong = extract_pyeong(norm)
+    if pyeong:
+        cond.extras["pyeong"] = pyeong
 
     # 카테고리 없이 브랜드만 말했으면 대표 제품군으로 추정 (직전 대화 주제가 있으면 그게 우선)
     if not cond.category and cond.brand in BRAND_DEFAULT_CATEGORY:
@@ -472,6 +511,8 @@ def parse_query(query: str, context: dict | None = None) -> QueryConditions:
             if not cond.brand and prev.get("brand") != excluded:
                 cond.brand = prev.get("brand")
             cond.household = cond.household or prev.get("household")
+            if not cond.extras.get("pyeong") and prev.get("pyeong"):
+                cond.extras["pyeong"] = prev["pyeong"]
             if lo is None and hi is None:
                 cond.min_price, cond.max_price = prev.get("min_price"), prev.get("max_price")
             if cond.intent == "other":

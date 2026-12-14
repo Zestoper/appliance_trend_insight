@@ -169,6 +169,12 @@ async def analyze(
             "sources": [], "conditions": context or {}, "answered_by": "guard",
         }
 
+    # 한 번에 여러 품목을 물으면("6평 에어컨이랑 제습기") 품목마다 따로 찾아서 한 답변으로 합친다
+    from app.services.query_parser import find_categories
+    cats = find_categories(cond.normalized)
+    if len(cats) >= 2 and target != "b2b":
+        return await _answer_multi(query, cats, rag, target, top_k, context, history)
+
     # 하이브리드: 확실한 질문은 키워드 경로(템플릿·캐시, LLM 0회),
     # 애매한 질문은 LLM이 해석 → 내 데이터 조회 → 답변. LLM이 실패하면 키워드 경로로 돌아간다.
     result = None
@@ -192,6 +198,34 @@ async def analyze(
                 ctx[k] = context[k]
     result["conditions"] = ctx
     return result
+
+
+async def _answer_multi(query, cats, rag, target, top_k, context, history) -> dict:
+    """품목별로 조건(평수 · 가격 · 가구)을 그대로 가져가서 각각 답을 만들고 품목 제목을 붙여 합친다.
+    '더 싼 거' 같은 이어 묻기는 직전 대화 품목에만 적용한다."""
+    from app.services.query_parser import parse_query
+    reports, sources, products, first_ctx = [], [], [], None
+    for cat in cats[:3]:
+        sub_ctx = context if (context or {}).get("category") == cat else None
+        c = parse_query(query, sub_ctx)
+        c.category = cat
+        if c.intent not in ("recommend", "price"):
+            c.intent = "recommend"
+        r = await _answer(c, query, rag, target, top_k, history)
+        reports.append(r.get("report") or "")
+        for src in r.get("sources") or []:
+            sources.append({**src, "rank": len(sources) + 1})
+        products += r.get("products") or []
+        if first_ctx is None:
+            first_ctx = c.to_context()
+            if r.get("_shown"):
+                first_ctx.update(r["_shown"])
+    return {
+        "query": query, "target": target,
+        "report": "\n\n---\n\n".join(reports),
+        "sources": sources, "products": products,
+        "conditions": first_ctx or {}, "answered_by": "multi",
+    }
 
 
 async def _answer(
@@ -249,11 +283,13 @@ async def _answer(
             # '다른 거'를 연달아 물으면 앞에서 보여준 것까지 계속 빼야 해서 목록을 누적한다
             prev_titles = cond.extras.get("exclude") if cond.extras.get("relative") == "more" else []
             shown_titles = list(prev_titles or []) + [p["title"] for p in products]
+            from app.services.chat_templates import product_cards
             result = {
                 "query": query,
                 "target": target,
                 "report": TEMPLATES[cond.intent](cond, products, nearest),
                 "sources": products_as_sources(products),
+                "products": await product_cards(products, cond.category),
                 "answered_by": "template",
                 # '다른 거'를 계속 물어도 앞에서 보여준 건 계속 빼도록 누적 (최근 30개)
                 "_shown": {"shown_min": min(prices), "shown_max": max(prices),

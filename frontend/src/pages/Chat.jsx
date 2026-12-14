@@ -36,6 +36,8 @@ function renderMarkdown(text) {
       elements.push(<div key={key++} className={styles.mdOrderedItem}>{renderInline(content)}</div>)
     } else if (line.startsWith('- ')) {
       elements.push(<div key={key++} className={styles.mdItem}>{renderInline(line.slice(2))}</div>)
+    } else if (line.trim() === '---') {
+      elements.push(<hr key={key++} className={styles.mdHr} />)
     } else if (line.trim() === '') {
       elements.push(<div key={key++} className={styles.mdSpacer} />)
     } else {
@@ -44,6 +46,32 @@ function renderMarkdown(text) {
   }
 
   return elements
+}
+
+// 답변에 나온 제품 카드 — 사진 · 어떤 제품인지 한 줄 · 가격 · 누르면 제품 화면으로
+function ProductCards({ products, onOpen }) {
+  if (!products?.length) return null
+  return (
+    <div className={styles.cards}>
+      {products.map((p, i) => (
+        <button key={`${p.id || p.title}-${i}`} className={styles.card} onClick={() => onOpen(p)} disabled={!p.id}
+          title={p.id ? '제품 화면에서 자세히 보기' : '제품 화면을 찾지 못했어요'}>
+          <span className={styles.cardImgWrap}>
+            {p.image ? <img src={p.image} alt="" className={styles.cardImg} loading="lazy" /> : <span className={styles.cardNoImg}>사진 없음</span>}
+          </span>
+          <span className={styles.cardBody}>
+            {p.category && <span className={styles.cardCat}>{p.category}</span>}
+            <span className={styles.cardName}>{p.title}</span>
+            {p.summary && <span className={styles.cardSummary}>{p.summary}</span>}
+            <span className={styles.cardFoot}>
+              <span className={styles.cardPrice}>{p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}</span>
+              {p.score > 0 && <span className={styles.cardScore}>★ {Number(p.score).toFixed(1)}{p.reviews ? ` (${p.reviews.toLocaleString()})` : ''}</span>}
+            </span>
+          </span>
+        </button>
+      ))}
+    </div>
+  )
 }
 
 function TypingDots() {
@@ -112,6 +140,7 @@ export default function Chat() {
         role: 'ai',
         content: data.report || '분석 결과를 가져올 수 없습니다.',
         sources: data.sources ?? [],
+        products: data.products ?? [],
       })
     } catch {
       addMessage(t, {
@@ -194,6 +223,12 @@ export default function Chat() {
                   ? <div className={styles.markdownBody}>{renderMarkdown(msg.content)}</div>
                   : <span>{msg.content}</span>
                 }
+                {msg.role === 'ai' && (
+                  <ProductCards
+                    products={msg.products}
+                    onOpen={p => navigate(`/report/${encodeURIComponent(p.id)}`, { state: { product: p, category: p.category || '제품' } })}
+                  />
+                )}
                 {msg.role === 'ai' && msg.sources?.length > 0 && (
                   <details className={styles.sources}>
                     <summary className={styles.sourcesSummary}>참고 문서 {msg.sources.length}개</summary>

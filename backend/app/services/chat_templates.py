@@ -158,3 +158,50 @@ def products_as_sources(products: list[dict]) -> list[dict]:
         "text": f"[쇼핑] {p['title']} | 가격: {p['price']:,}원"
                 + (f" | 평점: {p['score']:.1f}" if p.get("score") else ""),
     } for i, p in enumerate(products, 1)]
+
+
+# ── 답변에 붙이는 제품 카드 (사진 · 한 줄 설명 · 가격) ─────────────────
+
+def _summary(p: dict) -> str | None:
+    """어떤 제품인지 한 줄 — 에누리 사양(분류 · 용량 · 등급)이나 한 줄 설명. 없으면 None (지어내지 않는다)"""
+    sp = p.get("specs") or {}
+    parts = [sp.get("kind"), *(sp.get("types") or [])[:1], sp.get("capacity"), sp.get("energy")]
+    line = " · ".join(x for x in parts if x)
+    if p.get("description"):
+        line = f"{line} — {p['description']}" if line else p["description"]
+    if not line and p.get("category") == "에어컨":
+        from app.services.product_finder import aircon_pyeong
+        py = aircon_pyeong(p.get("title", ""))
+        if py:
+            line = f"{py}평형 (모델명 기준)"
+    return line or None
+
+
+async def product_cards(products: list[dict], category: str | None = None) -> list[dict]:
+    """답변에 나온 제품을 카드로 — 사진 · 제품 화면 이동용 id가 없으면 모델명으로 다시 찾아 채운다."""
+    import asyncio
+    import re as _re
+    from app.services.danawa_search import danawa_search_products
+
+    async def one(p: dict) -> dict:
+        card = {k: p.get(k) for k in ("id", "title", "brand", "price", "image", "link", "mallName",
+                                      "specs", "description")}
+        card["score"], card["reviews"], card["category"] = p.get("score"), p.get("reviews"), category
+        if not (card.get("image") and card.get("id") and (card.get("specs") or card.get("description"))):
+            words = (p.get("title") or "").split()
+            model = next((w for w in reversed(words) if _re.search(r"[A-Za-z]", w) and _re.search(r"\d", w)), None)
+            try:
+                res = await danawa_search_products(query=model or p.get("title", ""), page=1, display=5, sort="sim")
+                items = res.get("items") or []
+                hit = next((it for it in items if model and model.lower() in (it.get("title") or "").lower()), None)
+                if hit:
+                    for k in ("id", "image", "link", "mallName", "specs", "description"):
+                        card[k] = card.get(k) or hit.get(k)
+            except Exception as e:
+                print(f"[ProductCard] '{p.get('title')}' 정보 보충 실패: {e}")
+        card["summary"] = _summary({**card})
+        card.pop("specs", None)
+        card.pop("description", None)
+        return card
+
+    return list(await asyncio.gather(*[one(p) for p in products[:4]]))

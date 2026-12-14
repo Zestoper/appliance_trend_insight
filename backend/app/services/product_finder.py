@@ -28,6 +28,11 @@ def _rerank(products: list[dict], cond: QueryConditions) -> list[dict]:
     def score(p: dict) -> float:
         s = _popularity(p)
         title = p.get("title", "")
+        py = cond.extras.get("pyeong")
+        if py and cond.category == "에어컨":
+            est = aircon_pyeong(title)
+            if est is not None:
+                s += 4 - min(abs(est - py), 4)   # 말한 평수에 가까울수록 위로
         if cond.household == 1:
             s += 3 if re.search(_SMALL_KW, title) else 0
             s -= 3 if re.search(_LARGE_KW, title) else 0
@@ -35,6 +40,33 @@ def _rerank(products: list[dict], cond: QueryConditions) -> list[dict]:
             s += 3 if re.search(_LARGE_KW, title) else 0
         return s
     return sorted(products, key=score, reverse=True)
+
+
+# 에어컨 모델명에 든 평형 — 삼성 AR06 · AF17(AF60F17) / LG SQ06 · SW07 · FQ18 · 캐리어 등은 모르면 None
+_WALL_RE = re.compile(r"\b(?:AR|SQ|SW|SR|AW|CSV-?Q|DARC-?)(\d{2})", re.I)
+_STAND_RE = re.compile(r"\bAF\d{0,2}[A-Z]?(\d{2})[A-Z]|\bFQ(\d{2})|\bAP(\d{2})", re.I)
+_BIG_AC_RE = re.compile(r"스탠드|2in1|투인원|홈멀티|멀티형")
+
+
+def aircon_pyeong(title: str) -> int | None:
+    m = _WALL_RE.search(title or "")
+    if m:
+        return int(m.group(1))
+    m = _STAND_RE.search(title or "")
+    if m:
+        return int(next(g for g in m.groups() if g))
+    return None
+
+
+def _fits_pyeong(p: dict, cond: QueryConditions) -> bool:
+    """에어컨은 말한 평수보다 작거나 너무 큰(+8평 넘게) 모델은 뺀다. 평형을 모르면 이름으로만 거른다."""
+    py = cond.extras.get("pyeong")
+    if not py or cond.category != "에어컨":
+        return True
+    est = aircon_pyeong(p.get("title", ""))
+    if est is not None:
+        return py <= est <= py + 8
+    return not (py <= 10 and _BIG_AC_RE.search(p.get("title", "")))
 
 
 def _in_range(price: int, cond: QueryConditions) -> bool:
@@ -143,6 +175,11 @@ async def _from_danawa(cond: QueryConditions) -> list[dict]:
         "score": float(it.get("reviewScore") or 0),
         "reviews": int(it.get("reviewCount") or 0),
         "link": it.get("link", ""),
+        "id": it.get("id"),
+        "image": it.get("image") or "",
+        "mallName": it.get("mallName") or "",
+        "specs": it.get("specs"),
+        "description": it.get("description"),
         "source": "danawa",
     } for it in res.get("items", []) if it.get("price")]
 
@@ -159,7 +196,8 @@ async def find_products(
     exclude = set(cond.extras.get("exclude") or [])
 
     def ok(p: dict) -> bool:
-        return _brand_ok(p, cond) and p["title"] not in exclude and not _is_accessory(p)
+        return (_brand_ok(p, cond) and p["title"] not in exclude and not _is_accessory(p)
+                and _fits_pyeong(p, cond))
 
     candidates: list[dict] = []
     if rag is not None:
