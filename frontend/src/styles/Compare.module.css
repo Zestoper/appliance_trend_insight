@@ -1417,3 +1417,84 @@
   .headImgWrap { height: 72px; }
   .aiFitGrid { grid-template-columns: 1fr; }
 }
+
+/* ── 제품 고르기 (2026-12 · 유아이볼 필터 · 목록 패턴) ── */
+.picker { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.pickTabs {
+  display: flex; gap: 2px; padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto; scrollbar-width: none;
+}
+.pickTabs::-webkit-scrollbar { display: none; }
+.pickTab {
+  flex: none; height: 48px; padding: 0 12px;
+  border: 0; border-bottom: 2px solid transparent; background: none;
+  font: inherit; font-size: 15px; color: var(--ink-3); cursor: pointer; white-space: nowrap;
+}
+.pickTab:hover { color: var(--ink); }
+.pickTabOn { color: var(--ink); font-weight: 800; border-bottom-color: var(--ink); }
+.pickTools { display: flex; gap: 8px; padding: 14px 16px; flex-wrap: wrap; align-items: center; }
+.pickSearch {
+  flex: 1 1 280px; display: flex; align-items: center; gap: 8px;
+  height: 42px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--sunken); color: var(--ink-3);
+}
+.pickSearch input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
+.pickClear { border: 0; background: none; color: var(--ink-3); cursor: pointer; display: flex; padding: 4px; }
+.pickSelect, .pickSort {
+  height: 42px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--ink-2);
+  font: inherit; font-size: 14px; cursor: pointer;
+}
+.pickSelectOn { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 700; }
+.pickSort { border-color: transparent; background: transparent; }
+.pickHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 16px 10px; font-size: 13px; color: var(--ink-3); }
+.pickHead b { color: var(--ink); }
+.pickReset { border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink-3); text-decoration: underline; cursor: pointer; }
+.pickList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.pickRow { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+.pickRow:nth-child(odd) { border-right: 1px solid var(--line); }
+.pickRowOn { background: var(--brand-container); }
+.pickImg { width: 64px; height: 64px; flex: none; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 11px; color: #64748B; }
+.pickImg img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.pickInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pickMeta { font-size: 12px; color: var(--ink-3); }
+.pickName { font-size: 14px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pickPrice { font-size: 15px; font-weight: 800; color: var(--ink); }
+.pickBtn, .pickBtnOn {
+  flex: none; height: 36px; padding: 0 14px; border-radius: 999px;
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.pickBtn { border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); }
+.pickBtn:disabled { opacity: 0.4; cursor: default; }
+.pickBtnOn { border: 1px solid var(--brand); background: var(--brand); color: var(--on-brand); }
+.pickSkeleton { height: 88px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, var(--sunken), var(--card), var(--sunken)); background-size: 200% 100%; animation: pickShimmer 1.2s infinite; }
+@keyframes pickShimmer { to { background-position: -200% 0; } }
+.pickEmpty { margin: 0; padding: 28px 16px; text-align: center; font-size: 14px; color: var(--ink-3); }
+.pickMoreWrap { padding: 12px; text-align: center; }
+.pickMore { height: 40px; padding: 0 20px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-2); font: inherit; font-size: 14px; cursor: pointer; }
+.headHint { display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; border: 1px dashed var(--line-strong); border-radius: 14px; font-size: 14px; color: var(--ink-3); }
+
+/* 비교함 — 화면 아래에 붙음 */
+.tray {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20;
+  width: min(960px, calc(100% - 32px));
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px 10px 18px; border-radius: 16px;
+  background: #0F2540; color: #fff; box-shadow: 0 8px 24px rgba(15, 37, 64, 0.25);
+}
+.trayCount { font-size: 14px; font-weight: 800; }
+.trayItems { display: flex; gap: 8px; flex: 1; min-width: 0; flex-wrap: wrap; }
+.trayItem { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 6px 0 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); font-size: 13px; }
+.trayItem img { width: 26px; height: 26px; border-radius: 999px; background: #fff; object-fit: contain; }
+.trayItem button { border: 0; background: none; color: #C9D8EA; cursor: pointer; display: flex; padding: 4px; }
+.trayGo { height: 42px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--sky); color: #0C2A44; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.trayGo:disabled { background: rgba(255, 255, 255, 0.16); color: #C9D8EA; cursor: default; }
+
+@media (max-width: 720px) {
+  .pickList { grid-template-columns: 1fr; }
+  .pickRow:nth-child(odd) { border-right: 0; }
+  .pickSearch { flex-basis: 100%; }
+  .tray { bottom: 8px; }
+}
