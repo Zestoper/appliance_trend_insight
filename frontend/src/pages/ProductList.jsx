@@ -22,6 +22,12 @@ const CAPACITY_FILTERS = {
   '건조기':     [['10kg 미만', 0, 10], ['10~18kg', 10, 18], ['18kg 이상', 18, Infinity]],
 }
 
+// 목록 상위 100개에 잘 안 섞여 들어와도 항상 보여 줄 종류 (냉장고를 검색하면 김치냉장고가 거의 안 나온다)
+const FIXED_KINDS = {
+  '냉장고': ['김치냉장고'],
+  '세탁기': ['일반세탁기', '드럼세탁기'],
+}
+
 // 세부 분류: 에누리 사양의 분류 (일반세탁기 · 드럼세탁기 · 양문형냉장고 …), 없으면 카테고리 마지막 칸
 const productKind = p => p.specs?.kind || (p.categories?.length > 1 ? p.categories[p.categories.length - 1] : null)
 
@@ -67,7 +73,8 @@ export default function ProductList() {
   const priceOn = !!priceRange && !(priceRange.min === 0 && priceRange.max === Infinity)
   const [kind, setKind] = useState(null)          // 세부 분류 (예: 드럼세탁기)
   const [capIdx, setCapIdx] = useState(null)      // 용량 구간 번호
-  const capRanges = CAPACITY_FILTERS[category] ?? null
+  // 김치냉장고를 고르면 용량 구간도 김치냉장고 기준으로
+  const capRanges = CAPACITY_FILTERS[kind === '김치냉장고' ? '김치냉장고' : category] ?? null
   const capRange = capRanges && capIdx !== null ? capRanges[capIdx] : null
   useEffect(() => { setKind(null); setCapIdx(null) }, [category])
   const filtering = selectedBrands.length > 0 || priceOn || !!kind || !!capRange
@@ -86,7 +93,11 @@ export default function ProductList() {
     const k = productKind(p)
     if (k) kindCounts[k] = (kindCounts[k] || 0) + 1
   }
-  const kinds = Object.entries(kindCounts).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([k]) => k)
+  const fixedKinds = FIXED_KINDS[category] ?? []
+  const kinds = [
+    ...fixedKinds,
+    ...Object.entries(kindCounts).filter(([k, n]) => n >= 2 && !fixedKinds.includes(k)).sort((a, b) => b[1] - a[1]).map(([k]) => k),
+  ]
 
   // sort.client는 클라이언트 정렬이라 API 재요청 필요없음
   useEffect(() => {
@@ -203,10 +214,10 @@ export default function ProductList() {
               <div className={styles.specRow}>
                 <span className={styles.specLabel}>종류</span>
                 <div className={styles.specChips}>
-                  <button className={`${styles.specChip} ${!kind ? styles.specChipOn : ''}`} onClick={() => setKind(null)}>전체</button>
+                  <button className={`${styles.specChip} ${!kind ? styles.specChipOn : ''}`} onClick={() => { setKind(null); setCapIdx(null) }}>전체</button>
                   {kinds.map(k => (
                     <button key={k} className={`${styles.specChip} ${kind === k ? styles.specChipOn : ''}`}
-                      onClick={() => setKind(kind === k ? null : k)}>{kindLabel(k)}</button>
+                      onClick={() => { setKind(kind === k ? null : k); setCapIdx(null) }}>{kindLabel(k)}</button>
                   ))}
                 </div>
               </div>
