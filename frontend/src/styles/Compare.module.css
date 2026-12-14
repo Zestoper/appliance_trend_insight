@@ -1498,3 +1498,35 @@
   .pickSearch { flex-basis: 100%; }
   .tray { bottom: 8px; }
 }
+
+/* 휴대폰 (2026-12) */
+@media (max-width: 640px) {
+  .container { padding-bottom: 120px; }
+  .pickTools { padding: 12px; gap: 6px; }
+  .pickSearch { flex: 1 1 100%; }
+  .pickSelect, .pickSort { flex: none; height: 38px; padding: 0 8px; font-size: 13px; }
+  .pickRow { gap: 10px; padding: 10px 12px; }
+  .pickImg { width: 52px; height: 52px; }
+  /* 이름이 잘려 모델명이 안 보이던 문제 → 두 줄까지 */
+  .pickName { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13.5px; line-height: 1.35; }
+  .pickBtn, .pickBtnOn { height: 34px; padding: 0 12px; }
+  /* 비교표: 옆으로 밀지 않고 한 화면에 */
+  .tbl { min-width: 0; font-size: 13px; table-layout: fixed; }
+  .tbl th, .tbl td { padding: 10px 8px; word-break: keep-all; overflow-wrap: anywhere; }
+  .tbl tbody th, .tblLabelHead { width: 26%; }
+  .tblBestTag { display: block; margin: 2px 0 0; font-size: 11px; }
+  .headGrid { gap: 8px; }
+  .headCard { padding: 10px; }
+  .headImgWrap { height: 64px; }
+  .headName { font-size: 13px; }
+  .headPrice { font-size: 15px; }
+  .headBtn { height: 34px; font-size: 12.5px; }
+  .aiBox { padding: 18px; }
+  .aiBoxBtns > button { flex: 1 1 100%; justify-content: center; }
+  /* 비교함 바: 한 줄로 작게 (담은 모델 이름은 숨기고 개수만) */
+  .tray { padding: 8px 8px 8px 14px; gap: 8px; flex-wrap: nowrap; }
+  .trayItems { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .trayItem span { display: none; }
+  .trayItem { padding: 0 4px; }
+  .trayGo { height: 40px; padding: 0 14px; font-size: 13.5px; flex: none; }
+}
