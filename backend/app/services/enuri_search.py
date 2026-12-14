@@ -154,63 +154,93 @@ def _raws(values) -> list[str]:
     return [_clean(v.get("raw")) for v in values or [] if isinstance(v, dict) and _clean(v.get("raw"))]
 
 
+def _label_value(v: dict) -> tuple[str, str]:
+    """{"label": {"raw": "총용량"}, "values": [{"raw": "870L"}]} → ("총용량", "870L") · {"raw": "4도어"} → ("", "4도어")"""
+    if "values" in v:
+        return _clean((v.get("label") or {}).get("raw")), "/".join(_raws(v.get("values")))
+    return "", _clean(v.get("raw"))
+
+
 def parse_specs(specs) -> dict | None:
     """에누리 검색 결과의 사양(specs)을 화면에서 쓰는 모양으로 정리한다. 에누리가 준 값만 쓴다.
 
-    specs 앞쪽(묶음 이름 없음)은 핵심 사양 — ["김치냉장고"] ["스탠드형"] ["4도어(4룸)"] ["491L"] ["세탁:2등급"] …
-    뒤쪽은 묶음 — {"groupName": "편의", "values": [{"label": {"raw": "크기(가로x세로x깊이)"}, "values": [{"raw": "835x1860x838mm"}]}, {"raw": "베이지"}, …]}
+    앞쪽(묶음 이름 없음)은 핵심 사양 — 이름 없는 값(["김치냉장고"] ["4도어"]) 또는 이름 있는 값({"label": "총용량", "values": ["870L"]})
+    뒤쪽은 묶음 — {"groupName": "편의", "values": [{"label": {"raw": "크기(가로x세로x깊이)"}, "values": [...]}, {"raw": "베이지"}, …]}
     """
     if not isinstance(specs, list):
         return None
-    head: list[str] = []
+    head: list[tuple[str, str]] = []      # (이름, 값) — 이름 없는 값은 ""
     groups: list[dict] = []
     colors: list[str] = []
-    size = energy = None
+    size = energy = capacity = finish = None
+
+    def note(label: str, val: str) -> None:
+        nonlocal size, energy, capacity, finish
+        if label == "색상" or (not label and len(val) <= 14 and _COLOR_WORDS.search(val)):
+            colors.extend(c for c in val.split("/") if c and c not in colors)
+        elif "크기" in label and not size:
+            size = val
+        elif label in ("에너지", "에너지효율", "소비효율") and not energy:
+            energy = val
+        elif label in ("총용량", "용량", "세탁용량", "건조용량") and not capacity:
+            capacity = val
+        elif label == "재질" and not finish:
+            finish = val
+
     for g in specs:
         if not isinstance(g, dict):
             continue
         if not g.get("groupName"):
-            raws = _raws(g.get("values"))
-            if raws:
-                head.append("/".join(raws))
+            if "label" in g:
+                pair = _label_value(g)
+                if pair[1]:
+                    head.append(pair)
+                    note(*pair)
+            else:
+                for raw in _raws(g.get("values")):
+                    head.append(("", raw))
+                    note("", raw)
             continue
         rows, features = [], []
         for v in g.get("values") or []:
             if not isinstance(v, dict):
                 continue
-            if "values" in v:
-                label = _clean((v.get("label") or {}).get("raw"))
-                val = "/".join(_raws(v.get("values")))
-            else:
-                label, val = "", _clean(v.get("raw"))
+            label, val = _label_value(v)
             if not val:
                 continue
-            if label:
-                rows.append([label, val])
-            else:
-                features.append(val)
-            if label == "색상" or (not label and len(val) <= 14 and _COLOR_WORDS.search(val)):
-                colors += [c for c in val.split("/") if c and c not in colors]
-            elif label.startswith("크기"):
-                size = val
-            elif label in ("에너지", "에너지효율", "소비효율") and not energy:
-                energy = val
+            (rows.append([label, val]) if label else features.append(val))
+            note(label, val)
         groups.append({"name": _clean(g.get("groupName")), "rows": rows, "features": features})
     if not head and not groups:
         return None
 
-    kind = head[0] if head else None
-    capacity = next((h for h in head[1:] if _CAPACITY_RE.match(h.replace(" ", ""))), None)
+    plain = [v for k, v in head if not k]
+    kind = plain[0] if plain else None
+    if not capacity:
+        capacity = next((v for v in plain[1:] if _CAPACITY_RE.match(v.replace(" ", ""))), None)
     if not energy:
-        energy = next((h for h in head if "등급" in h), None)
-    types = [h for h in head[1:] if h not in (capacity, energy)]
+        energy = next((v for v in plain if "등급" in v), None)
+    # 형태: 에너지 등급 앞에 오는 이름 없는 값 (스탠드형 · 4도어(4룸) · 인버터DD모터) — 그 뒤 이름 없는 값은 기능
+    types, extra = [], []
+    seen_energy = False
+    for k, v in head[1:] if head and not head[0][0] else head:
+        if k or v in (capacity, kind) or v in colors:
+            continue
+        if v == energy:
+            seen_energy = True
+            continue
+        (extra if seen_energy or len(types) >= 3 else types).append(v)
+    main_rows = [[k, v] for k, v in head if k and k not in ("색상",) and v not in (capacity,)]
+    if main_rows or extra:
+        groups.insert(0, {"name": "주요 사양", "rows": main_rows, "features": extra})
     return {
-        "kind": kind,            # 에누리 분류 (김치냉장고 · 일반세탁기 · 드럼세탁기 …)
-        "types": types,          # 형태 (스탠드형 · 4도어(4룸) · 인버터DD모터 …)
-        "capacity": capacity,    # 491L · 21kg · 65인치 …
+        "kind": kind,            # 에누리 분류 (김치냉장고 · 양문형냉장고 · 일반세탁기 · 드럼세탁기 …)
+        "types": types,          # 형태 (스탠드형 · 4도어 · 인버터DD모터 …)
+        "capacity": capacity,    # 870L · 21kg · 65인치 …
         "energy": energy,        # 1등급 · 세탁:2등급
         "size": size,            # 835x1860x838mm
         "colors": colors,        # ["베이지"] — 에누리에 적힌 색만
+        "finish": finish,        # 재질 (미스트(무광글라스) · 코타(메탈)) — 색 정보가 없을 때 대신 보여 준다
         "groups": groups,
     }
 

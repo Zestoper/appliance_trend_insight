@@ -45,19 +45,22 @@ function Swatch({ name }) {
 export function VariantPicker({ spec, product, category }) {
   const navigate = useNavigate()
   const colors = spec?.specs?.colors || []
+  const finish = spec?.specs?.finish
   const variants = spec?.variants || []
-  if (!colors.length && !variants.length) return null
+  if (!colors.length && !finish && !variants.length) return null
   const cap = spec?.specs?.capacity
+  const own = colors[0] || finish
   return (
     <div className={styles.variants}>
       <p className={styles.variantsLabel}>
-        색상{colors.length > 0 && <b> · {colors.join(' · ')}</b>}
+        {colors.length > 0 ? '색상' : '재질'}{own && <b> · {colors.length ? colors.join(' · ') : finish}</b>}
+        {colors.length > 0 && finish && <span> · 재질 {finish}</span>}
       </p>
       <div className={styles.variantList}>
         <span className={`${styles.variant} ${styles.variantOn}`}>
           <Swatch name={colors[0]} />
           <span className={styles.variantText}>
-            <span className={styles.variantName}>{[colors[0], cap].filter(Boolean).join(' · ') || '지금 보는 제품'}</span>
+            <span className={styles.variantName}>{[own, cap].filter(Boolean).join(' · ') || '지금 보는 제품'}</span>
             <span className={styles.variantPrice}>{product.price > 0 ? `${product.price.toLocaleString()}원` : ''}</span>
           </span>
         </span>
@@ -70,7 +73,8 @@ export function VariantPicker({ spec, product, category }) {
           >
             <Swatch name={v.colors?.[0]} />
             <span className={styles.variantText}>
-              <span className={styles.variantName}>{[v.colors?.[0], v.capacity].filter(Boolean).join(' · ') || v.title.split(' ').slice(-1)[0]}</span>
+              <span className={styles.variantName}>{[v.colors?.[0] || v.finish, v.capacity].filter(Boolean).join(' · ') || v.title.split(' ').slice(-1)[0]}</span>
+              <span className={styles.variantModel}>{v.title.split(' ').slice(-1)[0]}</span>
               <span className={styles.variantPrice}>{v.price.toLocaleString()}원</span>
             </span>
           </button>
@@ -92,12 +96,13 @@ export function SpecSections({ spec, release }) {
     ['에너지 효율', s?.energy],
     ['등록 연도', releaseLabel(spec?.release || release)],
     ['색상', (s?.colors || []).join(' · ')],
+    ['재질', s?.finish],
     ['크기 (가로×높이×깊이)', s?.size?.replace(/x/g, '×')],
   ]
-  const shownKeys = new Set(['색상', '에너지', '에너지효율', '소비효율'])
+  const shownKeys = new Set(['색상', '재질', '총용량', '용량', '에너지', '에너지효율', '소비효율'])
   for (const g of s?.groups || []) {
     for (const [k, v] of g.rows || []) {
-      if (!shownKeys.has(k) && !k.startsWith('크기')) rows.push([k, v])
+      if (!shownKeys.has(k) && !(k.includes('크기') && v === s?.size)) rows.push([k, v.replace(/x/g, '×')])
     }
     const feats = (g.features || []).filter(f => !(s?.colors || []).includes(f))
     if (feats.length) rows.push([g.name, feats.join(' · ')])
