@@ -554,7 +554,7 @@ export default function Compare() {
                   <Lock size="1em" /> 로그인하면 두 제품이 각각 어떤 분께 맞는지 AI가 정리해 드려요
                 </p>
               ) : aiCmpLoading ? (
-                <p className={styles.aiBoxText}>후기와 뉴스를 읽고 정리하는 중이에요…</p>
+                <p className={styles.aiBoxText}>후기와 뉴스를 읽고 정리하는 중이에요… (10초쯤 걸려요)</p>
               ) : aiCompare?.products?.length && !aiCompare.error ? (
                 <>
                   <div className={styles.aiFitGrid}>

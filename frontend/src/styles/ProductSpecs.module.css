@@ -75,8 +75,14 @@
 .table tr:last-child th, .table tr:last-child td { border-bottom: 0; }
 
 @media (max-width: 640px) {
-  .points { grid-template-columns: 1fr; }
+  .points { grid-template-columns: 1fr; gap: 6px; }
+  .point { padding: 10px 12px; }
+  .pointText { font-size: 14px; }
   .section { padding: 18px; }
+  .table th { width: 34%; }
+  .tiles { gap: 6px; }
+  .tile { padding: 8px 10px; }
+  .tileValue { font-size: 14.5px; }
 }
 
 .variantsHint { margin: 0; font-size: 12px; color: var(--ink-3); }

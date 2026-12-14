@@ -117,3 +117,9 @@ def test_signature_ignores_only_color():
     c = copy.deepcopy(FRIDGE)
     c[6] = {"label": {"raw": "홈바"}, "values": [_v("없음")]}
     assert spec_signature(parse_specs(c)) != spec_signature(a)   # 기능이 다르면 다른 제품
+
+
+def test_washer_capacity_labeled_wash():
+    # 2026-12 실제 화면: 통돌이 T17DX3 사양에 "세탁=17kg"로 와서 용량 칸이 비던 문제
+    sp = parse_specs([{"values": [_v("일반세탁기")]}, {"label": {"raw": "세탁"}, "values": [_v("17kg")]}])
+    assert sp["capacity"] == "17kg"

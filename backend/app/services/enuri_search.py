@@ -182,7 +182,7 @@ def parse_specs(specs) -> dict | None:
             size = val
         elif label in ("에너지", "에너지효율", "소비효율") and not energy:
             energy = val
-        elif label in ("총용량", "용량", "세탁용량", "건조용량") and not capacity:
+        elif label in ("총용량", "용량", "세탁용량", "건조용량", "세탁", "건조") and not capacity:
             capacity = val
         elif label == "재질" and not finish:
             finish = val

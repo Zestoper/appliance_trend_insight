@@ -214,3 +214,16 @@
 .footLinks a:hover { color: var(--head); }
 
 @media (prefers-reduced-motion: reduce) { .page *, .page *::before, .page *::after { transition: none !important; animation: none !important; } }
+
+/* 휴대폰 (2026-12) */
+@media (max-width: 600px) {
+  /* 사기 좋은 가전 품목 탭: 세 줄로 쌓이지 않게 한 줄 가로 스크롤 · 더 보기 버튼 대신 전부 */
+  .tabsWrap { flex-wrap: nowrap; overflow-x: auto; }
+  .tabMore { display: none !important; }
+  /* 검색량 순위: 품목 이름이 한 글자씩 꺾이지 않게 묶음 이름을 숨기고 간격을 줄인다 */
+  .rankRow { gap: 8px; font-size: 15px; }
+  .rankC { display: none; }
+  .rankT { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .rankUp, .rankDown { width: 58px; font-size: 13px; }
+  .weekBars { margin-left: 4px; }
+}
