@@ -36,6 +36,25 @@ def _series_name(title: str, model: str | None) -> str:
     return " ".join(out) if len(out) >= 2 and len(out) < len(words) else ""
 
 
+def spec_signature(specs: dict | None) -> tuple | None:
+    """색을 뺀 사양 전부 — 두 모델의 이 값이 같으면 "색만 다른 같은 제품"이다.
+    (국내 가전은 색마다 모델명이 따로라서 모델명으로는 알 수 없다 · 기능이 하나라도 다르면 다른 제품)"""
+    if not specs:
+        return None
+    colors = set(specs.get("colors") or [])
+    vals = {f"kind={specs.get('kind')}", f"capacity={specs.get('capacity')}", f"energy={specs.get('energy')}",
+            f"size={specs.get('size')}", f"finish={specs.get('finish')}"}
+    vals |= {f"type={t}" for t in specs.get("types") or []}
+    for g in specs.get("groups") or []:
+        for label, val in g.get("rows") or []:
+            if label != "색상":
+                vals.add(f"{label}={val}")
+        for f in g.get("features") or []:
+            if f not in colors:
+                vals.add(f"feature={f}")
+    return tuple(sorted(vals))
+
+
 def _brief(it: dict) -> dict:
     sp = it.get("specs") or {}
     return {
@@ -109,6 +128,7 @@ async def product_specs(
         except Exception:
             same = []
         kind = (hit.get("specs") or {}).get("kind")
+        my_sig = spec_signature(hit.get("specs"))
         seen = {hit.get("id")}
         for it in same:
             if it.get("id") in seen or not (it.get("title") or "").startswith(series):
@@ -118,7 +138,13 @@ async def product_specs(
             if not it.get("price"):
                 continue
             seen.add(it.get("id"))
-            result["variants"].append(_brief(it))
+            b = _brief(it)
+            # 색만 다른 같은 제품인지 (색 말고 모든 사양이 같고 색이 다름)
+            b["sameButColor"] = bool(
+                my_sig and spec_signature(it.get("specs")) == my_sig
+                and b["colors"] and b["colors"] != (hit.get("specs") or {}).get("colors")
+            )
+            result["variants"].append(b)
             if len(result["variants"]) >= MAX_VARIANTS:
                 break
         result["series"] = series
