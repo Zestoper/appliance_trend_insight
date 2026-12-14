@@ -51,22 +51,13 @@ export function VariantPicker({ spec, product, category }) {
   const variants = spec?.variants || []
   const go = v => navigate(`/report/${encodeURIComponent(v.id)}`, { state: { product: v, category } })
 
-  // 국내 가전은 색마다 모델명이 따로다 (S836MEE022 베이지 · S836MRQ112 크림그레이).
-  // 같은 제품의 색 모델로 보는 조건: 모델명 앞 4자리 · 용량 · 형태 · 에너지 등급이 모두 같고 색만 다름
+  // 국내 가전은 색마다 모델명이 따로다 — 서버가 색 말고 모든 사양이 같은 모델에 sameButColor를 붙여 준다
   const modelOf = t => (t || '').split(' ').slice(-1)[0]
-  const grade = e => (/([0-9])\s*등급/.exec(e || '') || [])[1] || ''
   const myModel = modelOf(product.title)
-  const sameLine = v => {
-    const m = modelOf(v.title)
-    return m.length >= 6 && myModel.length >= 6 && m.slice(0, 4) === myModel.slice(0, 4)
-      && v.capacity === cap
-      && (v.types || []).join() === (spec?.specs?.types || []).join()
-      && grade(v.energy) === grade(spec?.specs?.energy)
-  }
   const colorOpts = []
   for (const v of [...variants].sort((a, b) => a.price - b.price)) {
     const c = v.colors?.[0]
-    if (!c || !cap || c === own || !sameLine(v) || colorOpts.some(o => o.colors[0] === c)) continue
+    if (!c || c === own || !v.sameButColor || colorOpts.some(o => o.colors[0] === c)) continue
     colorOpts.push(v)
   }
   const others = variants.filter(v => !colorOpts.includes(v))
@@ -82,7 +73,7 @@ export function VariantPicker({ spec, product, category }) {
             {own && finish && <span> · 재질 {finish}</span>}
           </p>
           {colorOpts.length > 0 && (
-            <p className={styles.variantsHint}>색마다 모델명이 달라요 · 같은 용량 · 구성 · 에너지 등급인 색상 모델만 모았어요</p>
+            <p className={styles.variantsHint}>색마다 모델명이 달라요 · 색 말고 사양이 모두 같은 모델만 모았어요</p>
           )}
           {colorOpts.length > 0 && (
             <div className={styles.variantList}>
@@ -108,7 +99,7 @@ export function VariantPicker({ spec, product, category }) {
       )}
       {others.length > 0 && (
         <details className={styles.others}>
-          <summary className={styles.othersSummary}>같은 시리즈 다른 모델 {others.length}개 (용량 · 구성 · 등급이 달라요)</summary>
+          <summary className={styles.othersSummary}>같은 시리즈 다른 모델 {others.length}개 (사양이 조금씩 달라요)</summary>
           <div className={styles.othersList}>
             {others.map(v => (
               <button key={v.id} className={styles.otherRow} onClick={() => go(v)}>

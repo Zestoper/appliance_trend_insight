@@ -1,6 +1,6 @@
 """에누리 사양(specs) 정리 · 시리즈 이름 — 2026-12 에누리 검색 결과에서 본 모양 그대로"""
 from app.services.enuri_search import parse_specs, _item
-from app.routers.product_info import _series_name
+from app.routers.product_info import _series_name, spec_signature
 
 
 def _v(raw):
@@ -106,3 +106,14 @@ def test_fridge_labeled_head():
     assert main["name"] == "주요 사양"
     assert ["냉장", "503L"] in main["rows"] and ["홈바", "매직스페이스"] in main["rows"]
     assert main["features"] == ["큐브(각얼음)"]
+
+
+def test_signature_ignores_only_color():
+    import copy
+    a = parse_specs(FRIDGE)
+    b = parse_specs([g if not (g.get("label") or {}).get("raw") == "색상" else {"label": {"raw": "색상"}, "values": [_v("에센스화이트")]} for g in FRIDGE])
+    assert b["colors"] == ["에센스화이트"]
+    assert spec_signature(a) == spec_signature(b)          # 색만 다름 → 같은 제품
+    c = copy.deepcopy(FRIDGE)
+    c[6] = {"label": {"raw": "홈바"}, "values": [_v("없음")]}
+    assert spec_signature(parse_specs(c)) != spec_signature(a)   # 기능이 다르면 다른 제품
