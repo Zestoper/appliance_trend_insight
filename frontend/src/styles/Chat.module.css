@@ -495,3 +495,25 @@ details[open] .sourcesSummary::before {
   .page   { height: 100dvh; overflow: hidden; }
   .layout { padding: 72px 12px 0; }
 }
+
+/* 답변 속 제품 카드 (2026-12) */
+.mdHr { border: 0; border-top: 1px dashed var(--line); margin: 14px 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 14px; width: min(600px, calc(100vw - 120px)); max-width: 100%; }
+.card {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.card:hover:not(:disabled) { border-color: var(--line-strong); }
+.card:disabled { cursor: default; }
+.cardImgWrap { height: 96px; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.cardImg { max-width: 100%; max-height: 100%; object-fit: contain; }
+.cardNoImg { font-size: 12px; color: var(--ink-3); }
+.cardBody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cardCat { font-size: 11.5px; font-weight: 700; color: var(--on-brand-container); }
+.cardName { font-size: 13.5px; font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cardSummary { font-size: 12px; color: var(--ink-2); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cardFoot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 2px; }
+.cardPrice { font-size: 14px; font-weight: 800; }
+.cardScore { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
