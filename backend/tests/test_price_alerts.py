@@ -107,7 +107,7 @@ def test_personal_list_has_no_signal(monkeypatch):
     assert item["min_price"] == 1500000 and "signal_type" not in item
 
 
-@pytest.mark.parametrize("tier,count,limit,label", [("free", 3, 3, "무료"), ("silver", 10, 10, "실버")])
+@pytest.mark.parametrize("tier,count,limit,label", [("free", 10, 10, "무료"), ("silver", 20, 20, "실버")])
 def test_business_limit_402(monkeypatch, tier, count, limit, label):
     FakeDB("b2b", tier=tier, active_count=count).install(monkeypatch)
     with pytest.raises(HTTPException) as e:

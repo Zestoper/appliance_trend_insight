@@ -142,6 +142,88 @@ def _release_ym(v) -> str | None:
     return f"{m.group(1)}-{int(m.group(2)):02d}" if m else None
 
 
+# 색 이름에 들어가는 낱말 — 에누리 사양 중 "색상=" 칸이 없는 상품은 "=베이지"처럼 이름 없이 색만 적혀 있다
+_COLOR_WORDS = re.compile(
+    r"(화이트|블랙|베이지|실버|그레이|차콜|네이비|그린|핑크|민트|브라운|골드|크림|레드|블루|아이보리|"
+    r"샌드|티타늄|버건디|라벤더|오렌지|옐로|코랄|스카이|퍼플|카키|올리브)"
+)
+_CAPACITY_RE = re.compile(r"^[0-9]+(\.[0-9]+)?\s*(L|kg|인용|인치|평형|평|cm|W)$", re.I)
+
+
+def _raws(values) -> list[str]:
+    return [_clean(v.get("raw")) for v in values or [] if isinstance(v, dict) and _clean(v.get("raw"))]
+
+
+def parse_specs(specs) -> dict | None:
+    """에누리 검색 결과의 사양(specs)을 화면에서 쓰는 모양으로 정리한다. 에누리가 준 값만 쓴다.
+
+    specs 앞쪽(묶음 이름 없음)은 핵심 사양 — ["김치냉장고"] ["스탠드형"] ["4도어(4룸)"] ["491L"] ["세탁:2등급"] …
+    뒤쪽은 묶음 — {"groupName": "편의", "values": [{"label": {"raw": "크기(가로x세로x깊이)"}, "values": [{"raw": "835x1860x838mm"}]}, {"raw": "베이지"}, …]}
+    """
+    if not isinstance(specs, list):
+        return None
+    head: list[str] = []
+    groups: list[dict] = []
+    colors: list[str] = []
+    size = energy = None
+    for g in specs:
+        if not isinstance(g, dict):
+            continue
+        if not g.get("groupName"):
+            raws = _raws(g.get("values"))
+            if raws:
+                head.append("/".join(raws))
+            continue
+        rows, features = [], []
+        for v in g.get("values") or []:
+            if not isinstance(v, dict):
+                continue
+            if "values" in v:
+                label = _clean((v.get("label") or {}).get("raw"))
+                val = "/".join(_raws(v.get("values")))
+            else:
+                label, val = "", _clean(v.get("raw"))
+            if not val:
+                continue
+            if label:
+                rows.append([label, val])
+            else:
+                features.append(val)
+            if label == "색상" or (not label and len(val) <= 14 and _COLOR_WORDS.search(val)):
+                colors += [c for c in val.split("/") if c and c not in colors]
+            elif label.startswith("크기"):
+                size = val
+            elif label in ("에너지", "에너지효율", "소비효율") and not energy:
+                energy = val
+        groups.append({"name": _clean(g.get("groupName")), "rows": rows, "features": features})
+    if not head and not groups:
+        return None
+
+    kind = head[0] if head else None
+    capacity = next((h for h in head[1:] if _CAPACITY_RE.match(h.replace(" ", ""))), None)
+    if not energy:
+        energy = next((h for h in head if "등급" in h), None)
+    types = [h for h in head[1:] if h not in (capacity, energy)]
+    return {
+        "kind": kind,            # 에누리 분류 (김치냉장고 · 일반세탁기 · 드럼세탁기 …)
+        "types": types,          # 형태 (스탠드형 · 4도어(4룸) · 인버터DD모터 …)
+        "capacity": capacity,    # 491L · 21kg · 65인치 …
+        "energy": energy,        # 1등급 · 세탁:2등급
+        "size": size,            # 835x1860x838mm
+        "colors": colors,        # ["베이지"] — 에누리에 적힌 색만
+        "groups": groups,
+    }
+
+
+def _highlights(p: dict) -> list[dict]:
+    """에누리 AI 리뷰 요약의 키워드 ("대용량" · positive) — 실제 구매 후기에서 뽑힌 것"""
+    out = []
+    for h in ((p.get("aiReview") or {}).get("highlights") or []):
+        if isinstance(h, dict) and _clean(h.get("label")):
+            out.append({"label": _clean(h.get("label")), "sentiment": h.get("sentiment") or ""})
+    return out[:6]
+
+
 def _item(p: dict) -> dict | None:
     if p.get("type") != "model" or p.get("isRental") or p.get("isSoldOut"):
         return None
@@ -177,6 +259,9 @@ def _item(p: dict) -> dict | None:
         # 에누리 카테고리 (예: ["냉장고", "양문형 냉장고"]) — 다나와 카테고리 필터(danawa_category)가 그대로 쓴다
         "categories":  [_clean(c) for c in cats if isinstance(c, str)],
         "sellerCount": int(p.get("mallCount") or 0),
+        "description": _clean(p.get("description")) or None,
+        "specs":       parse_specs(p.get("specs")),
+        "highlights":  _highlights(p),
     }
 
 

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { HeroSpecs, VariantPicker, SpecSections } from '../components/report/ProductSpecs'
+import { useProductSpecs, kindLabel } from '../utils/productSpecs'
 import Navbar from '../components/common/Navbar'
 import styles from '../styles/ProductReport.module.css'
 import { useAuth } from '../context/AuthContext'
@@ -483,13 +485,14 @@ function AiLoginGate({ onLogin }) {
 }
 
 // ── 메인 컴포넌트 ─────────────────────────────────────────
-export default function ProductReport() {
+function ProductReport() {
   const navigate = useNavigate()
   const { state } = useLocation()
   const { isLoggedIn, token, user } = useAuth()
   // ProductList에서 navigate(`/report/${id}`, { state: { product, category } })로 전달한 데이터
   const product  = state?.product
   const category = state?.category ?? '제품'
+  const { data: spec } = useProductSpecs(product)
 
   const [reportData,    setReportData]    = useState(null)
   const [reportLoading, setReportLoading] = useState(true)
@@ -623,6 +626,12 @@ export default function ProductReport() {
           <span className={styles.breadcrumbLink} onClick={() => navigate('/')}>홈</span>
           <span className={styles.sep}>›</span>
           <span className={styles.breadcrumbLink} onClick={() => navigate(`/products/${category}`)}>{category}</span>
+          {kindLabel(spec?.specs?.kind) && kindLabel(spec?.specs?.kind) !== category && (
+            <>
+              <span className={styles.sep}>›</span>
+              <span>{kindLabel(spec.specs.kind)}</span>
+            </>
+          )}
           <span className={styles.sep}>›</span>
           <span className={styles.breadcrumbTail}>{name}</span>
         </div>
@@ -651,6 +660,7 @@ export default function ProductReport() {
               </div>
             </div>
             <h1 className={styles.heroName}>{name}</h1>
+            <HeroSpecs spec={spec} release={product.release} />
             {product.mallName && <p className={styles.mallName}>{product.mallName}</p>}
             {product.reviewScore > 0 && (
               <div className={styles.reviewRow}>
@@ -682,8 +692,11 @@ export default function ProductReport() {
                 )}
               </div>
             </div>
+            <VariantPicker spec={spec} product={product} category={category} />
           </div>
         </div>
+
+        <SpecSections spec={spec} release={product.release} />
 
         {/* 제품별 가격 인텔리전스 — B2B 유저 전용 */}
         {user?.user_type === 'b2b' && user?.status === 'active' && (
@@ -833,4 +846,11 @@ export default function ProductReport() {
       )}
     </div>
   )
+}
+
+
+// 같은 화면에서 다른 색상 · 용량 모델로 넘어가면 처음부터 다시 불러오도록 제품마다 새로 그린다
+export default function ProductReportRoute() {
+  const { state } = useLocation()
+  return <ProductReport key={state?.product?.id ?? 'none'} />
 }

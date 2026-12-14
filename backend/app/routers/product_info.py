@@ -1,0 +1,127 @@
+"""단일 제품 화면 · 제품 비교 화면에서 쓰는 제품 세부 정보 (2026-12 추가).
+
+- 목록에서 넘어온 제품(다나와 · 에누리)의 모델명으로 에누리를 검색해 같은 모델을 찾고
+  에누리 검색 결과에 함께 실려 오는 사양(분류 · 형태 · 용량 · 에너지 등급 · 크기 · 색상) ·
+  한 줄 설명 · 후기 키워드를 돌려준다. 에누리가 준 값만 쓰고 없는 값은 비워 둔다.
+- 같은 시리즈의 다른 색상 · 다른 용량 모델(variants)은 시리즈 이름으로 한 번 더 검색해서 찾는다.
+- 에누리가 막혔거나 같은 모델을 못 찾으면 found=False — 화면은 그 칸을 숨긴다.
+"""
+import re
+import time
+
+from fastapi import APIRouter, Query
+
+router = APIRouter()
+
+_CACHE: dict[tuple[str, str], tuple[float, dict]] = {}
+_TTL = 1800
+_CACHE_MAX = 300
+MAX_VARIANTS = 8
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^0-9A-Z가-힣]", "", (s or "").upper())
+
+
+def _series_name(title: str, model: str | None) -> str:
+    """"LG전자 디오스 AI 오브제컬렉션 김치톡톡 Z490MEEF11" → "LG전자 디오스 AI 오브제컬렉션 김치톡톡" """
+    if not model:
+        return ""
+    words = title.split()
+    out = []
+    for w in words:
+        if _norm(model) in _norm(w):
+            break
+        out.append(w)
+    return " ".join(out) if len(out) >= 2 and len(out) < len(words) else ""
+
+
+def _brief(it: dict) -> dict:
+    sp = it.get("specs") or {}
+    return {
+        "id": it.get("id"),
+        "title": it.get("title"),
+        "price": it.get("price") or 0,
+        "image": it.get("image") or "",
+        "link": it.get("link") or "",
+        "mallName": it.get("mallName") or "",
+        "brand": it.get("brand") or "",
+        "release": it.get("release"),
+        "colors": sp.get("colors") or [],
+        "capacity": sp.get("capacity"),
+        "types": sp.get("types") or [],
+    }
+
+
+@router.get("/api/product/specs")
+async def product_specs(
+    title: str = Query(..., min_length=1, max_length=300),
+    id: str = Query("", max_length=60),
+    variants: bool = Query(True),
+):
+    from app.services.enuri_search import enuri_search_items
+    from app.routers.b2b_search_analysis import product_key_for
+
+    title = re.sub(r"\s+", " ", title).strip()
+    key = (title, id, "v" if variants else "")
+    c = _CACHE.get(key)
+    if c and time.time() - c[0] < _TTL:
+        return c[1]
+
+    model, _ = product_key_for(title)
+    try:
+        items = await enuri_search_items(model or title)
+    except Exception as e:
+        print(f"[product-specs] '{title}' 에누리 검색 실패: {type(e).__name__} {e}")
+        return {"found": False}
+
+    hit = None
+    if id:
+        hit = next((it for it in items if it.get("id") == id), None)
+    if not hit and model:
+        m = _norm(model)
+        hit = next((it for it in items if m and m in _norm(it.get("title"))), None)
+    if not hit:
+        hit = next((it for it in items if _norm(it.get("title")) == _norm(title)), None)
+    if not hit or not (hit.get("specs") or hit.get("description") or hit.get("highlights")):
+        return {"found": False}
+
+    result = {
+        "found": True,
+        **_brief(hit),
+        "categories": hit.get("categories") or [],
+        "description": hit.get("description"),
+        "specs": hit.get("specs"),
+        "highlights": hit.get("highlights") or [],
+        "reviewCount": hit.get("reviewCount") or 0,
+        "reviewScore": hit.get("reviewScore") or 0,
+        "sellerCount": hit.get("sellerCount") or 0,
+        "model": model,
+        "variants": [],
+    }
+
+    series = _series_name(hit.get("title") or "", model) if variants else ""
+    if series:
+        try:
+            same = await enuri_search_items(series)
+        except Exception:
+            same = []
+        kind = (hit.get("specs") or {}).get("kind")
+        seen = {hit.get("id")}
+        for it in same:
+            if it.get("id") in seen or not (it.get("title") or "").startswith(series):
+                continue
+            if kind and (it.get("specs") or {}).get("kind") != kind:
+                continue
+            if not it.get("price"):
+                continue
+            seen.add(it.get("id"))
+            result["variants"].append(_brief(it))
+            if len(result["variants"]) >= MAX_VARIANTS:
+                break
+        result["series"] = series
+
+    if len(_CACHE) >= _CACHE_MAX:
+        del _CACHE[min(_CACHE, key=lambda k: _CACHE[k][0])]
+    _CACHE[key] = (time.time(), result)
+    return result

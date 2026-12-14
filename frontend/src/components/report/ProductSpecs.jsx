@@ -1,0 +1,148 @@
+// 단일 제품 화면의 분류 · 세부 정보 · 색상/용량 · 핵심 포인트 (2026-12)
+// 값은 /api/product/specs(에누리 상품 정보)에서 온 것만 쓴다 — 없는 칸은 그리지 않는다.
+import { useNavigate } from 'react-router-dom'
+import styles from '../../styles/ProductSpecs.module.css'
+import { kindLabel, releaseLabel, swatchColor } from '../../utils/productSpecs'
+
+// 이름 아래: 분류 태그 + 용량 · 등록 연도 · 에너지 효율 칸
+export function HeroSpecs({ spec, release }) {
+  const s = spec?.specs
+  const rel = releaseLabel(spec?.release || release)
+  const tags = [kindLabel(s?.kind), ...(s?.types || []).slice(0, 2)].filter(Boolean)
+  const tiles = [
+    ['용량', s?.capacity],
+    ['등록 연도', rel],
+    ['에너지 효율', s?.energy?.replace(/^[^:]*:/, '')],
+  ].filter(([, v]) => v)
+  if (!tags.length && !tiles.length) return null
+  return (
+    <div className={styles.heroSpecs}>
+      {tags.length > 0 && (
+        <div className={styles.tags}>
+          {tags.map((t, i) => <span key={t} className={i === 0 ? styles.tagMain : styles.tag}>{t}</span>)}
+        </div>
+      )}
+      {tiles.length > 0 && (
+        <div className={styles.tiles} style={{ '--n': tiles.length }}>
+          {tiles.map(([k, v]) => (
+            <div key={k} className={styles.tile}>
+              <span className={styles.tileLabel}>{k}</span>
+              <span className={styles.tileValue}>{v}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Swatch({ name }) {
+  const c = swatchColor(name)
+  return <span className={styles.swatch} style={c ? { background: c } : undefined} aria-hidden="true" />
+}
+
+// 색상 · 같은 시리즈 다른 색상/용량 — 누르면 그 제품 화면으로
+export function VariantPicker({ spec, product, category }) {
+  const navigate = useNavigate()
+  const colors = spec?.specs?.colors || []
+  const variants = spec?.variants || []
+  if (!colors.length && !variants.length) return null
+  const cap = spec?.specs?.capacity
+  return (
+    <div className={styles.variants}>
+      <p className={styles.variantsLabel}>
+        색상{colors.length > 0 && <b> · {colors.join(' · ')}</b>}
+      </p>
+      <div className={styles.variantList}>
+        <span className={`${styles.variant} ${styles.variantOn}`}>
+          <Swatch name={colors[0]} />
+          <span className={styles.variantText}>
+            <span className={styles.variantName}>{[colors[0], cap].filter(Boolean).join(' · ') || '지금 보는 제품'}</span>
+            <span className={styles.variantPrice}>{product.price > 0 ? `${product.price.toLocaleString()}원` : ''}</span>
+          </span>
+        </span>
+        {variants.map(v => (
+          <button
+            key={v.id}
+            className={styles.variant}
+            onClick={() => navigate(`/report/${encodeURIComponent(v.id)}`, { state: { product: v, category } })}
+            title={v.title}
+          >
+            <Swatch name={v.colors?.[0]} />
+            <span className={styles.variantText}>
+              <span className={styles.variantName}>{[v.colors?.[0], v.capacity].filter(Boolean).join(' · ') || v.title.split(' ').slice(-1)[0]}</span>
+              <span className={styles.variantPrice}>{v.price.toLocaleString()}원</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {variants.length > 0 && <p className={styles.variantsHint}>같은 시리즈의 다른 색상 · 용량 모델이에요 · 누르면 그 제품으로 가요</p>}
+    </div>
+  )
+}
+
+// 핵심 포인트 (한 줄 설명 + 구매 후기 키워드) · 세부 정보 표
+export function SpecSections({ spec, release }) {
+  const s = spec?.specs
+  const good = (spec?.highlights || []).filter(h => h.sentiment !== 'negative')
+  const bad = (spec?.highlights || []).filter(h => h.sentiment === 'negative')
+  const rows = [
+    ['분류', [kindLabel(s?.kind), ...(s?.types || [])].filter(Boolean).join(' · ')],
+    ['용량', s?.capacity],
+    ['에너지 효율', s?.energy],
+    ['등록 연도', releaseLabel(spec?.release || release)],
+    ['색상', (s?.colors || []).join(' · ')],
+    ['크기 (가로×높이×깊이)', s?.size?.replace(/x/g, '×')],
+  ]
+  const shownKeys = new Set(['색상', '에너지', '에너지효율', '소비효율'])
+  for (const g of s?.groups || []) {
+    for (const [k, v] of g.rows || []) {
+      if (!shownKeys.has(k) && !k.startsWith('크기')) rows.push([k, v])
+    }
+    const feats = (g.features || []).filter(f => !(s?.colors || []).includes(f))
+    if (feats.length) rows.push([g.name, feats.join(' · ')])
+  }
+  const table = rows.filter(([, v]) => v)
+  if (!spec?.description && !good.length && !table.length) return null
+
+  return (
+    <>
+      {(spec?.description || good.length > 0) && (
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>핵심 포인트</h2>
+          {spec?.description && <p className={styles.desc}>{spec.description}</p>}
+          {good.length > 0 && (
+            <div className={styles.points}>
+              {good.slice(0, 3).map((h, i) => (
+                <div key={h.label} className={styles.point}>
+                  <span className={styles.pointNum}>{i + 1}</span>
+                  <span className={styles.pointText}>{h.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {bad.length > 0 && <p className={styles.bad}>아쉬운 점 · {bad.map(h => h.label).join(' · ')}</p>}
+          {good.length > 0 && <p className={styles.source}>구매 후기에서 많이 나온 말 · 에누리 후기 요약 기준</p>}
+        </section>
+      )}
+      {table.length > 0 && (
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>세부 정보</h2>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <tbody>
+                {table.map(([k, v], i) => (
+                  <tr key={`${k}-${i}`}>
+                    <th scope="row">{k}</th>
+                    <td>{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className={styles.source}>에누리 상품 정보 기준 · 등록 연도는 에누리에 상품이 처음 올라온 때예요</p>
+        </section>
+      )}
+    </>
+  )
+}
