@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  IconAirConditioning, IconArrowUpRight, IconBell, IconBellRinging, IconCategory, IconChartLine,
+  IconAirConditioning, IconArrowDownRight, IconArrowUpRight, IconBell, IconBellRinging, IconCategory, IconChartLine,
   IconChevronDown, IconChevronLeft, IconChevronRight, IconClock, IconPlayerPause, IconPlayerPlay, IconDatabase, IconDeviceTv, IconFileAnalytics, IconFridge, IconHeadset,
   IconInfoCircle, IconMessageCheck, IconMicrowave, IconReceipt2, IconSearch, IconWashDry,
   IconWashMachine, IconWind, IconX,
@@ -358,6 +358,19 @@ function Move({ change }) {
   return <span className={s.mv} aria-label="변동 없음">–</span>
 }
 
+// 3주 검색량 막대 (그 전 주 · 전 주 · 이번 주) — 데이터랩 값 그대로 · 이번 주만 진하게
+function WeekBars({ weeks }) {
+  if (!weeks?.length) return null
+  const max = Math.max(...weeks, 1)
+  return (
+    <span className={s.weekBars} aria-label={`3주 검색량 ${weeks.join(' · ')}`} title="3주 검색량 (그 전 주 · 전 주 · 이번 주)">
+      {weeks.map((v, i) => (
+        <span key={i} className={i === weeks.length - 1 ? s.weekBarNow : s.weekBar} style={{ height: `${Math.max(8, (v / max) * 100)}%` }} />
+      ))}
+    </span>
+  )
+}
+
 export function RisingBox({ rising }) {
   const navigate = useNavigate()
   const [mode, setMode] = useState('rise')
@@ -399,7 +412,10 @@ export function RisingBox({ rising }) {
               <Move change={r.change} />
               <span className={s.rankT}>{r.name}</span>
               {r.group && <span className={s.rankC}>{r.group}</span>}
-              {mode === 'rise' && <span className={s.rankUp}><IconArrowUpRight size={15} stroke={2} />{r.pct}%</span>}
+              <WeekBars weeks={r.weeks} />
+              {mode === 'rise' && (r.pct > 0
+                ? <span className={s.rankUp}><IconArrowUpRight size={15} stroke={2} />{r.pct}%</span>
+                : <span className={s.rankDown}><IconArrowDownRight size={15} stroke={2} />{Math.abs(r.pct)}%</span>)}
             </button>
           </li>
         ))}
