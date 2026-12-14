@@ -410,6 +410,7 @@ export default function Compare() {
     { label: '등록 연도',   vals: releases.map(releaseLabel),
       best: bestOf(releases.map(r => (r ? Number(r.replace('-', '')) : null)), 'max'), bestLabel: '가장 최신' },
     { label: '색상',        vals: sp.map(d => (d?.specs?.colors?.length ? d.specs.colors.join(' · ') : null)) },
+    { label: '재질',        vals: sp.map(d => d?.specs?.finish ?? null) },
     { label: '크기 (가로×높이×깊이)', vals: sp.map(d => d?.specs?.size?.replace(/x/g, '×') ?? null) },
   ]
   const reviewCnt = list.map((p, i) => sp[i]?.reviewCount || p?.reviewCount || null)

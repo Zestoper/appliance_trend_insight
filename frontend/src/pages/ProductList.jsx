@@ -6,12 +6,24 @@ import TrendBlock from '../components/common/TrendBlock'
 import styles from '../styles/ProductList.module.css'
 import { API_BASE } from '../config'
 import { normalizeBrand } from '../utils/brands'
+import { kindLabel, capacityNum } from '../utils/productSpecs'
 import { ArrowLeft, ArrowRight, House, Package } from 'lucide-react'
 
 const PAGE_SIZE = 15
 // 제조사 · 가격 필터를 켜면 서버 한 페이지(15개) 안에서만 거르면 페이지마다 개수가 들쭉날쭉해진다
 // → 필터 중에는 한 번에 넉넉히 받아(최대 100개) 거른 뒤 화면에서 15개씩 나눈다
 const FILTER_FETCH = 100
+
+// 용량으로 거르기 — 에누리 사양의 용량(870L · 21kg) 기준 · 용량을 모르는 제품은 거를 때 빠진다
+const CAPACITY_FILTERS = {
+  '냉장고':     [['300L 미만', 0, 300], ['300~500L', 300, 500], ['500~800L', 500, 800], ['800L 이상', 800, Infinity]],
+  '김치냉장고': [['200L 미만', 0, 200], ['200~400L', 200, 400], ['400L 이상', 400, Infinity]],
+  '세탁기':     [['12kg 미만', 0, 12], ['12~20kg', 12, 20], ['20~24kg', 20, 24], ['24kg 이상', 24, Infinity]],
+  '건조기':     [['10kg 미만', 0, 10], ['10~18kg', 10, 18], ['18kg 이상', 18, Infinity]],
+}
+
+// 세부 분류: 에누리 사양의 분류 (일반세탁기 · 드럼세탁기 · 양문형냉장고 …), 없으면 카테고리 마지막 칸
+const productKind = p => p.specs?.kind || (p.categories?.length > 1 ? p.categories[p.categories.length - 1] : null)
 
 
 
@@ -53,21 +65,39 @@ export default function ProductList() {
 
   const { selectedBrands, priceRange } = filterState
   const priceOn = !!priceRange && !(priceRange.min === 0 && priceRange.max === Infinity)
-  const filtering = selectedBrands.length > 0 || priceOn
+  const [kind, setKind] = useState(null)          // 세부 분류 (예: 드럼세탁기)
+  const [capIdx, setCapIdx] = useState(null)      // 용량 구간 번호
+  const capRanges = CAPACITY_FILTERS[category] ?? null
+  const capRange = capRanges && capIdx !== null ? capRanges[capIdx] : null
+  useEffect(() => { setKind(null); setCapIdx(null) }, [category])
+  const filtering = selectedBrands.length > 0 || priceOn || !!kind || !!capRange
   // 제조사를 하나만 고르면 검색어에도 넣어서 그 제조사 상품을 넉넉히 받아 온다 (예: "냉장고 삼성")
   const brandWord = selectedBrands.length === 1 ? selectedBrands[0] : ''
   const fetchPage = filtering ? 1 : page
 
   useEffect(() => {
     setPage(1)
-  }, [category, searchTerm, sort.label, filtering, brandWord])
+  }, [category, searchTerm, sort.label, filtering, brandWord, kind, capIdx])
+
+  // 세부 분류 칩: 관련도 상위 100개에 실제로 있는 분류만 (많은 순)
+  useEffect(() => { loadBrandPool() }, [poolKey])
+  const kindCounts = {}
+  for (const p of (brandPool.key === poolKey ? brandPool.items : null) ?? []) {
+    const k = productKind(p)
+    if (k) kindCounts[k] = (kindCounts[k] || 0) + 1
+  }
+  const kinds = Object.entries(kindCounts).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([k]) => k)
 
   // sort.client는 클라이언트 정렬이라 API 재요청 필요없음
   useEffect(() => {
     setLoading(true)
     setError(null)
     const controller = new AbortController()
-    const query = [category, searchTerm, brandWord].filter(Boolean).join(' ')
+    // 세부 분류를 고르면 검색어에도 넣어서 그 분류 제품을 넉넉히 받아 온다 (예: "세탁기 드럼세탁기")
+    const kindWord = kind || ''
+    const query = kindWord && kindWord.includes(category)
+      ? [kindWord, searchTerm, brandWord].filter(Boolean).join(' ')
+      : [category, searchTerm, brandWord, kindWord].filter(Boolean).join(' ')
     fetch(
       `${API_BASE}/api/naver/products?query=${encodeURIComponent(query)}&page=${fetchPage}&display=${filtering ? FILTER_FETCH : PAGE_SIZE}&sort=${sort.api}&category=${encodeURIComponent(category)}`,
       { signal: controller.signal }
@@ -94,11 +124,17 @@ export default function ProductList() {
         setLoading(false)
       })
     return () => controller.abort()
-  }, [category, fetchPage, searchTerm, sort.label, filtering, brandWord])
+  }, [category, fetchPage, searchTerm, sort.label, filtering, brandWord, kind])
 
   const matched = products
     .filter(p => selectedBrands.length === 0 || selectedBrands.includes(normalizeBrand(p.brand)))
     .filter(p => !priceOn || (p.price >= priceRange.min && p.price <= priceRange.max))
+    .filter(p => !kind || productKind(p) === kind)
+    .filter(p => {
+      if (!capRange) return true
+      const n = capacityNum(p.specs?.capacity)
+      return n !== null && n >= capRange[1] && n < capRange[2]
+    })
     .sort((a, b) => {
       if (sort.client === 'review') return b.reviewCount - a.reviewCount
       if (sort.client === 'score')  return b.reviewScore - a.reviewScore
@@ -161,6 +197,35 @@ export default function ProductList() {
 
         <TrendBlock category={category} />
 
+        {(kinds.length >= 2 || capRanges) && (
+          <div className={styles.specFilters}>
+            {kinds.length >= 2 && (
+              <div className={styles.specRow}>
+                <span className={styles.specLabel}>종류</span>
+                <div className={styles.specChips}>
+                  <button className={`${styles.specChip} ${!kind ? styles.specChipOn : ''}`} onClick={() => setKind(null)}>전체</button>
+                  {kinds.map(k => (
+                    <button key={k} className={`${styles.specChip} ${kind === k ? styles.specChipOn : ''}`}
+                      onClick={() => setKind(kind === k ? null : k)}>{kindLabel(k)}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {capRanges && (
+              <div className={styles.specRow}>
+                <span className={styles.specLabel}>용량</span>
+                <div className={styles.specChips}>
+                  <button className={`${styles.specChip} ${capIdx === null ? styles.specChipOn : ''}`} onClick={() => setCapIdx(null)}>전체</button>
+                  {capRanges.map(([label], i) => (
+                    <button key={label} className={`${styles.specChip} ${capIdx === i ? styles.specChipOn : ''}`}
+                      onClick={() => setCapIdx(capIdx === i ? null : i)}>{label}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <FilterBar
           products={products}
           brandProducts={brandPool.key === poolKey ? brandPool.items : null}
@@ -204,7 +269,11 @@ export default function ProductList() {
                 </div>
 
                 <div className={styles.cardBody}>
-                  {product.brand && <p className={styles.brand}>{product.brand}</p>}
+                  {product.brand && (
+                    <p className={styles.brand} style={{ textTransform: 'none' }}>
+                      {[product.brand, kindLabel(productKind(product)), product.specs?.capacity].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   <p className={styles.name}>{product.title}</p>
                   {product.mallName && <p className={styles.mallName}>{product.mallName}</p>}
                 </div>
