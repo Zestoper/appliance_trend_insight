@@ -39,6 +39,7 @@ from app.routers.user import router as user_router
 from app.routers.home import router as home_router
 from app.routers.analysis import router as analysis_router
 from app.routers.b2b import router as b2b_router
+from app.routers.product_info import router as product_info_router
 
 if TYPE_CHECKING:
     from app.rag_service import RAGService
@@ -180,6 +181,7 @@ app.include_router(user_router)
 app.include_router(analysis_router)
 app.include_router(b2b_router)
 app.include_router(home_router)
+app.include_router(product_info_router)
 # 결제(토스페이먼츠)는 출시에서 뺐다. 다시 켤 때 app/routers/payments.py를 등록하면 된다
 
 
