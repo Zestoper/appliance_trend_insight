@@ -1,112 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import styles from '../styles/Compare.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
 import { fetchProductSpecs, kindLabel, releaseLabel, capacityNum, energyNum } from '../utils/productSpecs'
-import { Bell, Heart, Lock, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react'
-
-function SearchSlot({ slotNum, onAdd, alreadyIds, collapsible = false, isOpen = true, onOpen }) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState([])
-  const [searching, setSearching] = useState(false)
-  const timerRef = useRef(null)
-
-  const favs = (() => {
-    try { return JSON.parse(localStorage.getItem('applens_favs') || '[]') }
-    catch { return [] }
-  })()
-  const availableFavs = favs.filter(f => !alreadyIds.includes(f.id))
-
-  useEffect(() => {
-    if (!query.trim()) { setResults([]); return }
-    clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => {
-      setSearching(true)
-      fetch(`${API_BASE}/api/naver/products?query=${encodeURIComponent(query)}&page=1&display=15`)
-        .then(r => r.json())
-        .then(data => { setResults(data.items ?? []); setSearching(false) })
-        .catch(() => setSearching(false))
-    }, 400)
-    return () => clearTimeout(timerRef.current)
-  }, [query])
-
-  function pick(p) { onAdd(p); setQuery(''); setResults([]) }
-
-  if (collapsible && !isOpen) {
-    return (
-      <div className={styles.slotCollapsed} onClick={onOpen}>
-        <span className={styles.slotCollapsedPlus}>+</span>
-        <span className={styles.slotCollapsedLabel}>제품 추가</span>
-      </div>
-    )
-  }
-
-  return (
-    <div className={styles.slot}>
-      <div className={styles.slotTop}>
-        <span className={styles.slotBadge}>{slotNum}</span>
-        <span className={styles.slotLabel}>제품 추가</span>
-      </div>
-      <div className={styles.searchWrap}>
-        <svg className={styles.searchIcon} width="14" height="14" viewBox="0 0 24 24"
-          fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-          <circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="22" y2="22" />
-        </svg>
-        <input
-          className={styles.searchInput}
-          placeholder="제품명 검색..."
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-        />
-        {searching && <span className={styles.spinner} />}
-      </div>
-      <div className={styles.slotBody}>
-        {results.length > 0 && (
-          <ul className={styles.list}>
-            {results.map(p => (
-              <li key={p.id} className={styles.listItem} onClick={() => pick(p)}>
-                {p.image && <img src={p.image} alt={p.title} className={styles.listImg} />}
-                <div className={styles.listInfo}>
-                  <p className={styles.listName}>{p.title}</p>
-                  <p className={styles.listPrice}>{p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {query.trim() && !searching && results.length === 0 && (
-          <p className={styles.noResult}>검색 결과 없음</p>
-        )}
-        {!query.trim() && availableFavs.length > 0 && (
-          <div className={styles.favSection}>
-            <p className={styles.favTitle}><Heart size="1em" fill="currentColor" /> 즐겨찾기</p>
-            <ul className={styles.list}>
-              {availableFavs.map(f => (
-                <li key={f.id} className={styles.listItem} onClick={() => pick(f)}>
-                  {f.image && <img src={f.image} alt={f.title} className={styles.listImg} />}
-                  <div className={styles.listInfo}>
-                    <p className={styles.listName}>{f.title}</p>
-                    <p className={styles.listPrice}>{f.price > 0 ? `${f.price.toLocaleString()}원` : '가격 미정'}</p>
-                  </div>
-                  <span className={styles.addBadge}>추가</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {!query.trim() && availableFavs.length === 0 && (
-          <div className={styles.emptyHint}>
-            <span className={styles.emptyPlus}>+</span>
-            <p>검색하거나<br /><Heart size="1em" fill="currentColor" /> 즐겨찾기에서 추가</p>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
+import { Bell, Lock, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react'
 
 // ── 비교 머리: 제품 카드 (스크롤해도 위에 붙어 있음) ─────────────
 function HeadCard({ product, spec, isCheapest, onRemove, onReport }) {
@@ -262,14 +161,19 @@ export default function Compare() {
   const [catProducts,     setCatProducts]     = useState([])
   const [catLoading,      setCatLoading]      = useState(false)
   const [catMismatch,     setCatMismatch]     = useState(null)  // { current, incoming }
+  const [pickQ,           setPickQ]           = useState('')    // 고르기 상자 검색어 (모델명 · 제품명)
+  const [pickQDebounced,  setPickQDebounced]  = useState('')
+  const [shownCount,      setShownCount]      = useState(10)
+  useEffect(() => { const t = setTimeout(() => setPickQDebounced(pickQ.trim()), 400); return () => clearTimeout(t) }, [pickQ])
 
   // 필터 조합으로 상품 목록 fetch
   useEffect(() => {
     const { product, brand, price, sort, subtype } = filters
-    if (!product && !brand && !price) { setCatProducts([]); return }
+    setShownCount(10)
+    if (!product && !brand && !price && !pickQDebounced) { setCatProducts([]); return }
 
-    // 검색어: 브랜드 + 세부타입 + 제품 조합
-    const query = [brand, subtype, product].filter(Boolean).join(' ') || '가전제품'
+    // 검색어: 직접 찾은 말이 있으면 그것 (품목을 골랐으면 그 품목 안에서) / 없으면 브랜드 + 세부타입 + 제품
+    const query = pickQDebounced || [brand, subtype, product].filter(Boolean).join(' ') || '가전제품'
     // 가격순 정렬은 Naver API에 맡기면 렌탈(1원) 제품이 100개 채워지므로 sim으로 fetch 후 클라이언트 정렬
     const apiSort = sort === '최신순' ? 'date' : 'sim'
 
@@ -298,11 +202,11 @@ export default function Compare() {
         }
         if (sort === '가격 낮은순') items = [...items].sort((a, b) => a.price - b.price)
         else if (sort === '가격 높은순') items = [...items].sort((a, b) => b.price - a.price)
-        setCatProducts(items.slice(0, 30))
+        setCatProducts(items.slice(0, 40))
         setCatLoading(false)
       })
       .catch(() => setCatLoading(false))
-  }, [filters])
+  }, [filters, pickQDebounced])
 
   useEffect(() => {
     list.forEach((product, idx) => {
@@ -480,179 +384,151 @@ export default function Compare() {
           <p className={styles.subtitle}>최대 3개 제품을 나란히 비교해보세요</p>
         </div>
 
-        {/* 필터 섹션 */}
-        <div className={styles.catSection}>
-          <div className={styles.filterRows}>
-            {/* 순서: 제품 → 브랜드 → 타입(동적) → 가격 → 정렬 */}
-            {['product', 'brand'].map(key => {
-              const group = FILTER_GROUPS.find(g => g.key === key)
-              // 브랜드: 제품 선택 시 해당 카테고리 브랜드로 동적 교체
-              const options = key === 'brand' && filters.product && PRODUCT_BRANDS[filters.product]
-                ? PRODUCT_BRANDS[filters.product]
-                : group.options
-              return (
-                <div key={key} className={styles.filterRow}>
-                  <span className={styles.filterLabel}>{group.label}</span>
-                  <div className={styles.filterChips}>
-                    {options.map(opt => (
-                      <button
-                        key={opt}
-                        className={`${styles.catTab} ${filters[key] === opt ? styles.catTabActive : ''}`}
-                        onClick={() => setFilters(prev => {
-                          const next = { ...prev, [key]: prev[key] === opt ? null : opt }
-                          if (key === 'product') { next.subtype = null; next.brand = null }
-                          return next
-                        })}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-
-            {/* 타입 — 제품 선택 시만 표시 */}
-            {filters.product && PRODUCT_SUBTYPES[filters.product] && (
-              <div className={styles.filterRow}>
-                <span className={styles.filterLabel}>타입</span>
-                <div className={styles.filterChips}>
-                  {PRODUCT_SUBTYPES[filters.product].map(opt => (
-                    <button
-                      key={opt}
-                      className={`${styles.catTab} ${filters.subtype === opt ? styles.catTabActive : ''}`}
-                      onClick={() => setFilters(prev => ({
-                        ...prev,
-                        subtype: prev.subtype === opt ? null : opt,
-                      }))}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {['price', 'sort'].map(key => {
-              const group = FILTER_GROUPS.find(g => g.key === key)
-              return (
-                <div key={key} className={styles.filterRow}>
-                  <span className={styles.filterLabel}>{group.label}</span>
-                  <div className={styles.filterChips}>
-                    {group.options.map(opt => (
-                      <button
-                        key={opt}
-                        className={`${styles.catTab} ${filters[key] === opt ? styles.catTabActive : ''}`}
-                        onClick={() => setFilters(prev => ({
-                          ...prev,
-                          [key]: prev[key] === opt ? null : opt,
-                        }))}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
+        {/* 제품 고르기 — 품목 탭 한 줄 · 검색 + 필터 한 줄 · 줄 목록 (유아이볼 필터 · 목록 패턴) */}
+        <section className={styles.picker}>
+          <div className={styles.pickTabs} role="tablist" aria-label="품목">
+            {FILTER_GROUPS.find(g => g.key === 'product').options.map(opt => (
+              <button
+                key={opt}
+                role="tab"
+                aria-selected={filters.product === opt}
+                className={`${styles.pickTab} ${filters.product === opt ? styles.pickTabOn : ''}`}
+                onClick={() => setFilters(prev => ({ ...prev, product: opt, subtype: null, brand: null }))}
+              >
+                {opt}
+              </button>
+            ))}
           </div>
 
-          {(filters.product || filters.brand || filters.price || filters.sort) && (
-            <div className={styles.catPickerWrap}>
-              <div className={styles.catPickerHeader}>
-                <span className={styles.catPickerQuery}>
-                  {[filters.brand, filters.subtype, filters.product].filter(Boolean).join(' ')}
-                  {filters.price && ` · ${filters.price}`}
-                  {filters.sort && ` · ${filters.sort}`}
+          <div className={styles.pickTools}>
+            <label className={styles.pickSearch}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="21" y2="21" /></svg>
+              <input
+                value={pickQ}
+                onChange={e => setPickQ(e.target.value)}
+                placeholder={filters.product ? `${filters.product} 안에서 모델명 · 제품명으로 찾기` : '모델명이나 제품명으로 찾기 (예: AR06D1150HZS)'}
+                aria-label="제품 찾기"
+              />
+              {pickQ && <button className={styles.pickClear} onClick={() => setPickQ('')} aria-label="검색어 지우기"><X size="1em" /></button>}
+            </label>
+            {filters.product && PRODUCT_SUBTYPES[filters.product] && (
+              <select
+                className={`${styles.pickSelect} ${filters.subtype ? styles.pickSelectOn : ''}`}
+                value={filters.subtype ?? ''}
+                onChange={e => setFilters(prev => ({ ...prev, subtype: e.target.value || null }))}
+                aria-label="타입"
+              >
+                <option value="">타입 전체</option>
+                {PRODUCT_SUBTYPES[filters.product].map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            )}
+            <select
+              className={`${styles.pickSelect} ${filters.brand ? styles.pickSelectOn : ''}`}
+              value={filters.brand ?? ''}
+              onChange={e => setFilters(prev => ({ ...prev, brand: e.target.value || null }))}
+              aria-label="브랜드"
+            >
+              <option value="">브랜드 전체</option>
+              {(filters.product && PRODUCT_BRANDS[filters.product] ? PRODUCT_BRANDS[filters.product] : DEFAULT_BRANDS).map(o => <option key={o} value={o}>{o}</option>)}
+            </select>
+            <select
+              className={`${styles.pickSelect} ${filters.price ? styles.pickSelectOn : ''}`}
+              value={filters.price ?? ''}
+              onChange={e => setFilters(prev => ({ ...prev, price: e.target.value || null }))}
+              aria-label="가격"
+            >
+              <option value="">가격 전체</option>
+              {FILTER_GROUPS.find(g => g.key === 'price').options.map(o => <option key={o} value={o}>{o}</option>)}
+            </select>
+            <select
+              className={styles.pickSort}
+              value={filters.sort ?? '관련순'}
+              onChange={e => setFilters(prev => ({ ...prev, sort: e.target.value === '관련순' ? null : e.target.value }))}
+              aria-label="정렬"
+            >
+              {FILTER_GROUPS.find(g => g.key === 'sort').options.map(o => <option key={o} value={o}>{o}</option>)}
+            </select>
+          </div>
+
+          {(filters.product || filters.brand || filters.price || pickQDebounced) ? (
+            <>
+              <div className={styles.pickHead}>
+                <span>
+                  {[filters.product, filters.subtype, filters.brand, filters.price].filter(Boolean).join(' · ') || '검색 결과'}
+                  {pickQDebounced && ` · "${pickQDebounced}"`}
+                  {!catLoading && <b> {catProducts.length}개</b>}
                 </span>
-                <button
-                  className={styles.catClearBtn}
-                  onClick={() => setFilters({ product: null, brand: null, price: null, sort: null, subtype: null })}
-                >
-                  필터 초기화
+                <button className={styles.pickReset} onClick={() => { setFilters({ product: null, brand: null, price: null, sort: null, subtype: null }); setPickQ('') }}>
+                  조건 지우기
                 </button>
               </div>
               {catLoading ? (
-                <div className={styles.catLoading}>
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className={styles.catSkeleton} />
-                  ))}
+                <div className={styles.pickList}>
+                  {Array.from({ length: 6 }).map((_, i) => <div key={i} className={styles.pickSkeleton} />)}
                 </div>
               ) : catProducts.length === 0 ? (
-                <p className={styles.catEmpty}>검색 결과가 없어요. 다른 조건을 선택해보세요.</p>
+                <p className={styles.pickEmpty}>조건에 맞는 제품이 없어요. 다른 조건을 골라보세요.</p>
               ) : (
-                <div className={styles.catProducts}>
-                  {catProducts.map(p => {
-                    const alreadyAdded = list.some(l => l?.id === p.id)
-                    const isFull = list.filter(Boolean).length >= MAX_SLOTS
-                    return (
-                      <button
-                        key={p.id}
-                        className={`${styles.catProductCard} ${alreadyAdded ? styles.catProductAdded : ''}`}
-                        onClick={() => {
-                          if (alreadyAdded || isFull) return
-                          const nextIdx = list.length < MAX_SLOTS ? list.length : -1
-                          if (nextIdx === -1) return
-                          add(p, nextIdx, filters.product ?? null)
-                          if (nextIdx === 2) setThirdSlotOpen(false)
-                        }}
-                        disabled={alreadyAdded || isFull}
-                        title={isFull && !alreadyAdded ? '최대 3개까지 비교 가능' : ''}
-                      >
-                        <div className={styles.catImgWrap}>
-                          {p.image
-                            ? <img src={p.image} alt={p.title} className={styles.catImg} />
-                            : <span className={styles.catImgFallback}>—</span>
-                          }
-                        </div>
-                        <p className={styles.catProductName}>{p.title}</p>
-                        <p className={styles.catProductPrice}>
-                          {p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}
-                        </p>
-                        {alreadyAdded
-                          ? <span className={styles.catAddedBadge}>추가됨</span>
-                          : <span className={styles.catAddBtn}>+ 비교 추가</span>
-                        }
-                      </button>
-                    )
-                  })}
-                </div>
+                <>
+                  <ul className={styles.pickList}>
+                    {catProducts.slice(0, shownCount).map(p => {
+                      const idx = list.findIndex(l => l?.id === p.id)
+                      const added = idx !== -1
+                      const full = filled.length >= MAX_SLOTS
+                      return (
+                        <li key={p.id} className={`${styles.pickRow} ${added ? styles.pickRowOn : ''}`}>
+                          <span className={styles.pickImg}>
+                            {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span>사진 없음</span>}
+                          </span>
+                          <span className={styles.pickInfo}>
+                            <span className={styles.pickMeta}>{[p.brand, p.mallName].filter(Boolean).join(' · ')}</span>
+                            <span className={styles.pickName}>{p.title}</span>
+                            <span className={styles.pickPrice}>{p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}</span>
+                          </span>
+                          <button
+                            className={added ? styles.pickBtnOn : styles.pickBtn}
+                            disabled={!added && full}
+                            title={!added && full ? '최대 3개까지 담을 수 있어요' : ''}
+                            onClick={() => {
+                              if (added) { remove(idx); setAlertMsg(''); return }
+                              add(p, list.length, filters.product ?? compareCategory)
+                            }}
+                          >
+                            {added ? '담음 ✓' : '+ 담기'}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  {catProducts.length > shownCount && (
+                    <div className={styles.pickMoreWrap}>
+                      <button className={styles.pickMore} onClick={() => setShownCount(n => n + 10)}>더 보기</button>
+                    </div>
+                  )}
+                </>
               )}
-            </div>
+            </>
+          ) : (
+            <p className={styles.pickEmpty}>위에서 품목을 고르거나 모델명으로 찾아서 비교할 제품을 담아보세요.</p>
           )}
-        </div>
+        </section>
 
         {/* 비교 머리 — 제품 카드 (스크롤해도 위에 붙어 있음) */}
-        <div
-          className={styles.headGrid}
-          style={{
-            gridTemplateColumns: filled.length >= 2 && list.length < MAX_SLOTS && !thirdSlotOpen
-              ? `repeat(${filled.length}, minmax(0, 1fr)) 96px`        // 3번째 칸은 접힌 "제품 추가" 버튼만
-              : `repeat(${Math.min(list.length + 1, MAX_SLOTS)}, minmax(0, 1fr))`,
-          }}
-        >
-          {list.map((product, idx) => product && (
-            <HeadCard
-              key={product.id}
-              product={product}
-              spec={sp[idx]}
-              isCheapest={cheapest.includes(idx)}
-              onRemove={() => { remove(idx); setAlertMsg('') }}
-              onReport={() => navigate(`/report/${encodeURIComponent(product.id)}`, { state: { product, category: product.category || compareCategory || '제품' } })}
-            />
-          ))}
-          {list.length < MAX_SLOTS && (
-            <SearchSlot
-              key={`slot-${list.length}`}
-              slotNum={list.length + 1}
-              onAdd={p => { add(p, list.length, compareCategory); setThirdSlotOpen(false) }}
-              alreadyIds={alreadyIds}
-              collapsible={filled.length >= 2}
-              isOpen={filled.length >= 2 ? thirdSlotOpen : true}
-              onOpen={() => setThirdSlotOpen(true)}
-            />
-          )}
-        </div>
+        {filled.length > 0 && (
+          <div id="compare-result" className={styles.headGrid} style={{ gridTemplateColumns: `repeat(${Math.max(filled.length, 2)}, minmax(0, 1fr))` }}>
+            {list.map((product, idx) => product && (
+              <HeadCard
+                key={product.id}
+                product={product}
+                spec={sp[idx]}
+                isCheapest={cheapest.includes(idx)}
+                onRemove={() => { remove(idx); setAlertMsg('') }}
+                onReport={() => navigate(`/report/${encodeURIComponent(product.id)}`, { state: { product, category: product.category || compareCategory || '제품' } })}
+              />
+            ))}
+            {filled.length === 1 && <div className={styles.headHint}>하나 더 담으면 나란히 비교표가 나와요</div>}
+          </div>
+        )}
 
         {filled.length >= 2 && (
           <>
@@ -707,6 +583,29 @@ export default function Compare() {
         )}
 
       </div>
+
+      {/* 비교함 — 담은 제품 (아래에 붙어 있음) */}
+      {filled.length > 0 && (
+        <div className={styles.tray}>
+          <span className={styles.trayCount}>비교함 {filled.length}/{MAX_SLOTS}</span>
+          <div className={styles.trayItems}>
+            {list.map((p, i) => p && (
+              <span key={p.id} className={styles.trayItem}>
+                {p.image && <img src={p.image} alt="" />}
+                <span>{p.title.split(' ').slice(-1)[0]}</span>
+                <button onClick={() => { remove(i); setAlertMsg('') }} aria-label={`${p.title} 빼기`}><X size="1em" /></button>
+              </span>
+            ))}
+          </div>
+          <button
+            className={styles.trayGo}
+            disabled={filled.length < 2}
+            onClick={() => document.getElementById('compare-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            {filled.length < 2 ? '하나 더 담아주세요' : '나란히 비교하기'}
+          </button>
+        </div>
+      )}
 
       {/* 카테고리 불일치 모달 */}
       {catMismatch && (
