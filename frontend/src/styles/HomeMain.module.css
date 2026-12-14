@@ -168,6 +168,10 @@
 .rankT { flex: 1; }
 .rankC { font-size: 13px; color: var(--g2); }
 .rankUp { width: 70px; text-align: right; color: var(--sky-t); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.rankDown { width: 70px; text-align: right; color: var(--g2); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.weekBars { display: inline-flex; align-items: flex-end; gap: 3px; width: 30px; height: 22px; margin-left: 12px; flex: none; }
+.weekBar, .weekBarNow { flex: 1; border-radius: 2px; background: var(--ln); }
+.weekBarNow { background: var(--sky-t); }
 .alert { background: var(--alert-bg); border-radius: 16px; padding: 26px; color: #DBE9F5; display: flex; flex-direction: column; }
 :global([data-theme="dark"]) .alert { border: 1px solid var(--ln); }
 .alert h3 { margin: 0; font-size: 22px; color: #fff; font-weight: 700; letter-spacing: -0.5px; line-height: 1.35; }

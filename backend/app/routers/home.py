@@ -242,7 +242,7 @@ RISING_GROUPS = {
 }
 ANCHOR = "냉장고"        # 데이터랩은 요청마다 최댓값을 100으로 맞춘다 → 모든 요청에 같은 단어를 넣어 기준을 맞춘다
 _RISING_TTL = 6 * 3600
-_RISING_KEY = "home:rising"
+_RISING_KEY = "home:rising:v2"   # v2: 7개 · 주별 검색량(weeks) 추가
 _rising_mem: tuple[float, dict] | None = None
 _rising_lock = asyncio.Lock()
 
@@ -266,6 +266,9 @@ async def _datalab_batch(words: list[str], start: date, end: date) -> dict[str, 
     return {g["title"]: {d["period"]: float(d["ratio"]) for d in g.get("data", [])} for g in data.get("results", [])}
 
 
+TOP_N = 7
+
+
 def _rank_rows(stats: dict[str, dict], words: list[str], mode: str) -> list[dict]:
     """mode=rise: 최근 7일 / 전 7일 상승률 · mode=pop: 최근 7일 검색량(기준 단어로 맞춘 값)."""
     def score(w, cur_key, prev_key):
@@ -278,20 +281,24 @@ def _rank_rows(stats: dict[str, dict], words: list[str], mode: str) -> list[dict
 
     now = [(w, score(w, "w0", "w1")) for w in words if w in stats]
     before = [(w, score(w, "w1", "w2")) for w in words if w in stats]
-    now = [x for x in now if x[1] is not None and (mode == "pop" or x[1] > 0)]
+    now = [x for x in now if x[1] is not None]
     before = [x for x in before if x[1] is not None]
+    # 급상승: 늘어난 품목이 먼저 · 늘어난 게 적으면 나머지도 변화율 순서대로 채운다 (줄어든 건 화면에 ↘로 표시)
     now.sort(key=lambda x: x[1], reverse=True)
     before.sort(key=lambda x: x[1], reverse=True)
     prev_rank = {w: i + 1 for i, (w, _) in enumerate(before)}
     rows = []
-    for i, (w, v) in enumerate(now[:5]):
+    for i, (w, v) in enumerate(now[:TOP_N]):
         rank = i + 1
         pr = prev_rank.get(w)
-        change = "new" if pr is None or pr > 5 else pr - rank
+        change = "new" if pr is None or pr > TOP_N else pr - rank
         group = next((g for g, ws in RISING_GROUPS.items() if w in ws), None)
+        s = stats[w]
         rows.append({
             "name": w, "group": group, "rank": rank, "change": change,
             "pct": round(v) if mode == "rise" else None,
+            # 3주 검색량 (그 전 주 · 전 주 · 이번 주 — 기준 단어로 맞춘 값) — 줄마다 작은 막대로 보여 준다
+            "weeks": [round(s["w2"], 1), round(s["w1"], 1), round(s["w0"], 1)],
         })
     return rows
 
