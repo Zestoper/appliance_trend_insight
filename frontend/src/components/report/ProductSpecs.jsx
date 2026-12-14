@@ -41,46 +41,71 @@ function Swatch({ name }) {
   return <span className={styles.swatch} style={c ? { background: c } : undefined} aria-hidden="true" />
 }
 
-// 색상 · 같은 시리즈 다른 색상/용량 — 누르면 그 제품 화면으로
+// 색상: 같은 용량의 다른 색 모델 / 같은 시리즈 다른 모델: 용량 · 구성이 다른 모델 — 누르면 그 제품 화면으로
 export function VariantPicker({ spec, product, category }) {
   const navigate = useNavigate()
   const colors = spec?.specs?.colors || []
   const finish = spec?.specs?.finish
-  const variants = spec?.variants || []
-  if (!colors.length && !finish && !variants.length) return null
   const cap = spec?.specs?.capacity
-  const own = colors[0] || finish
+  const own = colors[0] || null
+  const variants = spec?.variants || []
+  const go = v => navigate(`/report/${encodeURIComponent(v.id)}`, { state: { product: v, category } })
+
+  // 같은 용량 + 다른 색 → 색상 선택지 (같은 색이 여러 개면 가장 싼 것 하나)
+  const colorOpts = []
+  for (const v of [...variants].sort((a, b) => a.price - b.price)) {
+    const c = v.colors?.[0]
+    if (!c || !cap || v.capacity !== cap || c === own || colorOpts.some(o => o.colors[0] === c)) continue
+    colorOpts.push(v)
+  }
+  const others = variants.filter(v => !colorOpts.includes(v))
+  if (!own && !finish && !colorOpts.length && !others.length) return null
+  const model = v => v.title.split(' ').slice(-1)[0]
+
   return (
     <div className={styles.variants}>
-      <p className={styles.variantsLabel}>
-        {colors.length > 0 ? '색상' : '재질'}{own && <b> · {colors.length ? colors.join(' · ') : finish}</b>}
-        {colors.length > 0 && finish && <span> · 재질 {finish}</span>}
-      </p>
-      <div className={styles.variantList}>
-        <span className={`${styles.variant} ${styles.variantOn}`}>
-          <Swatch name={colors[0]} />
-          <span className={styles.variantText}>
-            <span className={styles.variantName}>{[own, cap].filter(Boolean).join(' · ') || '지금 보는 제품'}</span>
-            <span className={styles.variantPrice}>{product.price > 0 ? `${product.price.toLocaleString()}원` : ''}</span>
-          </span>
-        </span>
-        {variants.map(v => (
-          <button
-            key={v.id}
-            className={styles.variant}
-            onClick={() => navigate(`/report/${encodeURIComponent(v.id)}`, { state: { product: v, category } })}
-            title={v.title}
-          >
-            <Swatch name={v.colors?.[0]} />
-            <span className={styles.variantText}>
-              <span className={styles.variantName}>{[v.colors?.[0] || v.finish, v.capacity].filter(Boolean).join(' · ') || v.title.split(' ').slice(-1)[0]}</span>
-              <span className={styles.variantModel}>{v.title.split(' ').slice(-1)[0]}</span>
-              <span className={styles.variantPrice}>{v.price.toLocaleString()}원</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      {variants.length > 0 && <p className={styles.variantsHint}>같은 시리즈의 다른 색상 · 용량 모델이에요 · 누르면 그 제품으로 가요</p>}
+      {(own || colorOpts.length > 0 || finish) && (
+        <>
+          <p className={styles.variantsLabel}>
+            {own ? <>색상 <b>· {colors.join(' · ')}</b></> : <>재질 <b>· {finish}</b></>}
+            {own && finish && <span> · 재질 {finish}</span>}
+          </p>
+          {colorOpts.length > 0 && (
+            <div className={styles.variantList}>
+              <span className={`${styles.variant} ${styles.variantOn}`}>
+                <Swatch name={own} />
+                <span className={styles.variantText}>
+                  <span className={styles.variantName}>{own}</span>
+                  <span className={styles.variantPrice}>{product.price > 0 ? `${product.price.toLocaleString()}원` : ''}</span>
+                </span>
+              </span>
+              {colorOpts.map(v => (
+                <button key={v.id} className={styles.variant} onClick={() => go(v)} title={v.title}>
+                  <Swatch name={v.colors[0]} />
+                  <span className={styles.variantText}>
+                    <span className={styles.variantName}>{v.colors[0]}</span>
+                    <span className={styles.variantPrice}>{v.price.toLocaleString()}원</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      {others.length > 0 && (
+        <details className={styles.others}>
+          <summary className={styles.othersSummary}>같은 시리즈 다른 모델 {others.length}개 (용량 · 구성이 달라요)</summary>
+          <div className={styles.othersList}>
+            {others.map(v => (
+              <button key={v.id} className={styles.otherRow} onClick={() => go(v)}>
+                <span className={styles.otherModel}>{model(v)}</span>
+                <span className={styles.otherMeta}>{[v.capacity, v.colors?.[0] || v.finish].filter(Boolean).join(' · ')}</span>
+                <span className={styles.otherPrice}>{v.price.toLocaleString()}원</span>
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   )
 }
