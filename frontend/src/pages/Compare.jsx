@@ -4,88 +4,8 @@ import Navbar from '../components/common/Navbar'
 import styles from '../styles/Compare.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
-import { ArrowRight, ChevronDown, ChevronUp, Crown, Heart, Lock, Newspaper, Play, Star, TriangleAlert, X } from 'lucide-react'
-
-// 받침 유무에 맞춰 주격 조사 붙이기 (LG전자가 / 삼성전자가 / 쿠쿠가 / 위닉스가)
-function withSubject(word) {
-  const last = word?.charCodeAt(word.length - 1) ?? 0
-  if (last < 0xac00 || last > 0xd7a3) return `${word}이(가)`
-  return (last - 0xac00) % 28 ? `${word}이` : `${word}가`
-}
-
-function MiniChart({ data, uid }) {
-  if (!data || data.length === 0) return <p className={styles.noData}>데이터 없음</p>
-  if (data.length === 1) return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0' }}>
-      <svg width="36" height="36" viewBox="0 0 36 36">
-        <circle cx="18" cy="18" r="7" fill="var(--brand)" opacity="0.85" />
-      </svg>
-      <span style={{ fontSize: 12, color: 'var(--text-muted, var(--ink-3))' }}>
-        데이터 1건 ({data[0].period?.slice(5, 10)})
-      </span>
-    </div>
-  )
-
-  const W = 300, H = 80, padX = 8, padTop = 18, padBot = 6
-  const max = Math.max(...data.map(d => d.ratio), 1)
-  const n = data.length
-
-  const pts = data.map((d, i) => ({
-    x: padX + (i / (n - 1)) * (W - padX * 2),
-    y: padTop + (H - padTop - padBot) * (1 - d.ratio / max),
-    xPct: (padX + (i / (n - 1)) * (W - padX * 2)) / W * 100,
-    yPct: (padTop + (H - padTop - padBot) * (1 - d.ratio / max)) / H * 100,
-    ratio: d.ratio,
-    period: d.period,
-  }))
-
-  const line = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
-  const area = `${padX},${H - padBot} ${line} ${W - padX},${H - padBot}`
-  const gradId = `cmpG-${uid}`
-
-  const isPeak = i =>
-    i > 0 && i < n - 1 &&
-    data[i].ratio >= data[i - 1].ratio &&
-    data[i].ratio >= data[i + 1].ratio
-
-  const xLabelIdx = data.map((_, i) => i).filter(i => i % 3 === 0)
-
-  return (
-    <div style={{ position: 'relative' }}>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none"
-        style={{ width: '100%', height: `${H}px`, display: 'block' }}>
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--brand)" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="var(--brand)" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        <polygon points={area} fill={`url(#${gradId})`} />
-        <polyline points={line} fill="none" stroke="var(--brand)" strokeWidth="2"
-          strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        {pts.map((p, i) => (isPeak(i) || i === n - 1) && (
-          <circle key={i} cx={p.x} cy={p.y} r={i === n - 1 ? 4 : 3}
-            fill="var(--brand)" vectorEffect="non-scaling-stroke" />
-        ))}
-      </svg>
-
-      {pts.map((p, i) => (isPeak(i) || i === n - 1) && (
-        <div key={i} className={styles.dotLabel} style={{
-          left: `${p.xPct}%`,
-          top: `${p.yPct}%`,
-        }}>
-          {Math.round(p.ratio)}
-        </div>
-      ))}
-
-      <div className={styles.xAxis}>
-        {xLabelIdx.map(i => (
-          <span key={i}>{data[i].period?.slice(5, 10)}</span>
-        ))}
-      </div>
-    </div>
-  )
-}
+import { fetchProductSpecs, kindLabel, releaseLabel, capacityNum, energyNum } from '../utils/productSpecs'
+import { Bell, Heart, Lock, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react'
 
 function SearchSlot({ slotNum, onAdd, alreadyIds, collapsible = false, isOpen = true, onOpen }) {
   const [query, setQuery] = useState('')
@@ -187,120 +107,77 @@ function SearchSlot({ slotNum, onAdd, alreadyIds, collapsible = false, isOpen = 
   )
 }
 
-function ProductCard({ product, report, loading, onRemove, isWinner }) {
-  const [openSection, setOpenSection] = useState(null)
 
-  const trendData = report?.datalab?.data ?? []
-  const recentData = trendData.slice(-28)   // 일별 데이터 → 최근 4주(28일)
-  const trendScore = recentData.length > 0
-    ? Math.round(recentData.reduce((s, d) => s + d.ratio, 0) / recentData.length)
-    : null
-  const datalabQuery = report?.datalab_query ?? null
-  const newsItems = report?.news?.items ?? []
-  const ytItems = report?.youtube?.items ?? []
-
-  function toggle(key) {
-    setOpenSection(prev => prev === key ? null : key)
-  }
-
+// ── 비교 머리: 제품 카드 (스크롤해도 위에 붙어 있음) ─────────────
+function HeadCard({ product, spec, isCheapest, onRemove, onReport }) {
+  const kind = kindLabel(spec?.specs?.kind)
+  const meta = [product.brand || spec?.brand, kind, spec?.specs?.capacity].filter(Boolean).join(' · ')
   return (
-    <div className={styles.card}>
-      <button className={styles.removeBtn} onClick={onRemove} title="제거"><X size="1em" /></button>
-
-      <div className={styles.cardImgWrap}>
+    <div className={`${styles.headCard} ${isCheapest ? styles.headCardBest : ''}`}>
+      {isCheapest && <span className={styles.headBadge}>가장 저렴</span>}
+      <button className={styles.headRemove} onClick={onRemove} aria-label="비교에서 빼기"><X size="1em" /></button>
+      <div className={styles.headImgWrap}>
         {product.image
-          ? <img src={product.image} alt={product.title} className={styles.cardImg} />
-          : <div className={styles.cardImgFallback}>
-              <svg width="52" height="52" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                <line x1="12" y1="22.08" x2="12" y2="12"/>
-              </svg>
-            </div>
-        }
+          ? <img src={product.image} alt="" className={styles.headImg} />
+          : <span className={styles.headImgEmpty}>사진 없음</span>}
       </div>
-
-      <div className={styles.cardBody}>
-        <p className={styles.cardName}>{product.title}</p>
-        <p className={styles.cardPrice}>
-          {product.price > 0 ? `${product.price.toLocaleString()}원` : '가격 미정'}
-        </p>
-      </div>
-
-      {/* 검색 관심도 차트 */}
-      <div className={styles.chartArea}>
-        <div className={styles.chartHeader}>
-          <span className={styles.chartLabel}>
-            검색 관심도 <span className={styles.chartSub}>최근 4주 평균</span>
-          </span>
-          {trendScore !== null && !loading && (
-            <span className={`${styles.trendScore} ${isWinner ? styles.trendScoreWinner : ''}`}>
-              {isWinner && <span className={styles.winnerCrown}><ChevronUp size="1em" /></span>}
-              {trendScore}
-            </span>
-          )}
-        </div>
-        {datalabQuery && !loading && (
-          <p className={styles.chartKeyword}>"{datalabQuery}" 기준</p>
-        )}
-        {loading
-          ? <div className={styles.chartSkeleton} />
-          : <MiniChart data={trendData} uid={product.id} />
-        }
-      </div>
-
-      {/* 뉴스 / 유튜브 토글 버튼 */}
-      {!loading && (
-        <div className={styles.metaRow}>
-          <button
-            className={`${styles.metaBtn} ${openSection === 'news' ? styles.metaBtnActive : ''}`}
-            onClick={() => toggle('news')}
-          >
-           <Newspaper size="1em" /> 뉴스 {newsItems.length}건
-            <span className={styles.metaCaret}>{openSection === 'news' ? <ChevronUp size="1em" /> : <ChevronDown size="1em" />}</span>
-          </button>
-          <button
-            className={`${styles.metaBtn} ${openSection === 'yt' ? styles.metaBtnActive : ''}`}
-            onClick={() => toggle('yt')}
-          >
-           <Play size="1em" /> YouTube {ytItems.length}개
-            <span className={styles.metaCaret}>{openSection === 'yt' ? <ChevronUp size="1em" /> : <ChevronDown size="1em" />}</span>
-          </button>
-        </div>
-      )}
-
-      {/* 뉴스 상세 */}
-      {openSection === 'news' && newsItems.length > 0 && (
-        <div className={styles.detailSection}>
-          {newsItems.map((item, i) => (
-            <a key={i} href={item.link} target="_blank" rel="noopener noreferrer"
-              className={styles.newsItem}>
-              <p className={styles.newsTitle}>{item.title}</p>
-              <p className={styles.newsMeta}>
-                {item.pubDate ? new Date(item.pubDate).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) : ''}
-              </p>
-            </a>
-          ))}
-        </div>
-      )}
-
-      {/* 유튜브 상세 */}
-      {openSection === 'yt' && ytItems.length > 0 && (
-        <div className={styles.detailSection}>
-          {ytItems.map(item => (
-            <a key={item.videoId}
-              href={`https://www.youtube.com/watch?v=${item.videoId}`}
-              target="_blank" rel="noopener noreferrer"
-              className={styles.ytItem}>
-              <img src={item.thumbnail} alt={item.title} className={styles.ytThumb} />
-              <p className={styles.ytTitle}>{item.title}</p>
-            </a>
-          ))}
-        </div>
-      )}
+      {meta && <p className={styles.headMeta}>{meta}</p>}
+      <p className={styles.headName}>{product.title}</p>
+      <p className={styles.headPrice}>{product.price > 0 ? `${product.price.toLocaleString()}원` : '가격 미정'}</p>
+      <button className={styles.headBtn} onClick={onReport}>제품 보기</button>
     </div>
   )
+}
+
+// 행 하나: vals는 제품 순서대로 (없으면 null) · best는 강조할 칸 번호들
+function CmpTable({ title, rows, names, diffOnly }) {
+  const shown = rows.filter(r => {
+    const vals = r.vals.map(v => (v === null || v === undefined || v === '' ? null : String(v)))
+    if (vals.every(v => v === null)) return false            // 어느 제품에도 값이 없으면 숨김
+    if (diffOnly && vals.every(v => v === vals[0])) return false   // 다른 점만 보기
+    return true
+  })
+  if (shown.length === 0) return null
+  return (
+    <section className={styles.tblSection}>
+      <h2 className={styles.tblTitle}>{title}</h2>
+      <div className={styles.tblScroll}>
+        <table className={styles.tbl}>
+          <thead>
+            <tr>
+              <th scope="col" className={styles.tblLabelHead}>항목</th>
+              {names.map((n, i) => <th key={i} scope="col" style={{ width: `${78 / names.length}%` }}>{n}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map(r => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}</th>
+                {r.vals.map((v, i) => {
+                  const best = r.best?.includes(i)
+                  return (
+                    <td key={i} className={best ? styles.tblBest : ''}>
+                      {v === null || v === undefined || v === '' ? <span className={styles.tblNone}>정보 없음</span> : (r.fmt ? r.fmt(v) : v)}
+                      {best && r.bestLabel && <span className={styles.tblBestTag}>{r.bestLabel}</span>}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+// 숫자 값들 중 가장 좋은 칸 (동점이면 모두 · 값이 하나뿐이면 강조 안 함)
+function bestOf(nums, mode = 'max') {
+  const valid = nums.map((v, i) => ({ v, i })).filter(x => typeof x.v === 'number' && !Number.isNaN(x.v))
+  if (valid.length < 2) return []
+  const target = mode === 'max' ? Math.max(...valid.map(x => x.v)) : Math.min(...valid.map(x => x.v))
+  const hits = valid.filter(x => x.v === target)
+  return hits.length === valid.length ? [] : hits.map(x => x.i)
 }
 
 // ── 메인 ─────────────────────────────────────────────────
@@ -468,7 +345,9 @@ export default function Compare() {
     const updated = [...list]
     updated[idx] = {
       id: product.id, title: product.title, image: product.image,
-      price: product.price, brand: product.brand,
+      price: product.price, brand: product.brand, link: product.link,
+      mallName: product.mallName, release: product.release,
+      reviewCount: product.reviewCount, reviewScore: product.reviewScore,
       category,
     }
     setList([...updated])
@@ -485,6 +364,21 @@ export default function Compare() {
   const alreadyIds = list.filter(Boolean).map(p => p.id)
   const filled     = list.filter(Boolean)
 
+  // 제품 세부 정보 (에누리 사양) — 제품 id별로 받아 둔다
+  const [specs, setSpecs] = useState({})
+  const [diffOnly, setDiffOnly] = useState(false)
+  const [alertMsg, setAlertMsg] = useState('')
+  const [alertBusy, setAlertBusy] = useState(false)
+
+  useEffect(() => {
+    list.filter(Boolean).forEach(p => {
+      if (specs[p.id] !== undefined) return
+      setSpecs(prev => ({ ...prev, [p.id]: 'loading' }))
+      fetchProductSpecs(p, { variants: false })
+        .then(d => setSpecs(prev => ({ ...prev, [p.id]: d })))
+    })
+  }, [list])
+
   function getTrendScore(r) {
     const data = r?.datalab?.data ?? []
     const recent = data.slice(-28)   // 일별 데이터 → 최근 4주(28일)
@@ -493,33 +387,81 @@ export default function Compare() {
       : null
   }
 
-  // 각 지표별 승자 인덱스 계산 (filled 기준)
-  function winnerIdx(vals, mode = 'max') {
-    const valid = vals.map((v, i) => ({ v, i })).filter(x => x.v !== null && x.v !== undefined)
-    if (valid.length < 2) return null
-    const best = mode === 'max'
-      ? valid.reduce((a, b) => b.v > a.v ? b : a)
-      : valid.reduce((a, b) => b.v < a.v ? b : a)
-    const tied = valid.filter(x => x.v === best.v)
-    return tied.length === 1 ? best.i : null
+  const sp       = list.map(p => { const d = p ? specs[p.id] : null; return d && d !== 'loading' ? d : null })
+  const prices   = list.map(p => p?.price > 0 ? p.price : null)
+  const cheapest = bestOf(prices, 'min')
+  const minPrice = Math.min(...prices.filter(Boolean))
+  const names    = list.map((p, i) => sp[i]?.model || p?.brand || `제품 ${i + 1}`)
+  const specLoading = list.some(p => p && specs[p.id] === 'loading')
+
+  const priceRows = [
+    { label: '지금 최저가', vals: prices, best: cheapest, bestLabel: '가장 저렴', fmt: v => `${v.toLocaleString()}원` },
+    { label: '가장 싼 것과 차이', vals: prices.map(v => (v && prices.filter(Boolean).length >= 2 ? v - minPrice : null)),
+      fmt: v => (v === 0 ? '기준' : `+${v.toLocaleString()}원`) },
+  ]
+  const caps = sp.map(d => d?.specs?.capacity ?? null)
+  const energies = sp.map(d => d?.specs?.energy ?? null)
+  const releases = list.map((p, i) => sp[i]?.release ?? p?.release ?? null)
+  const detailRows = [
+    { label: '분류',        vals: sp.map(d => kindLabel(d?.specs?.kind)) },
+    { label: '형태',        vals: sp.map(d => (d?.specs?.types?.length ? d.specs.types.join(' · ') : null)) },
+    { label: '용량',        vals: caps, best: bestOf(caps.map(capacityNum), 'max'), bestLabel: '가장 큼' },
+    { label: '에너지 효율', vals: energies, best: bestOf(energies.map(energyNum), 'min'), bestLabel: '가장 좋음' },
+    { label: '등록 연도',   vals: releases.map(releaseLabel),
+      best: bestOf(releases.map(r => (r ? Number(r.replace('-', '')) : null)), 'max'), bestLabel: '가장 최신' },
+    { label: '색상',        vals: sp.map(d => (d?.specs?.colors?.length ? d.specs.colors.join(' · ') : null)) },
+    { label: '크기 (가로×높이×깊이)', vals: sp.map(d => d?.specs?.size?.replace(/x/g, '×') ?? null) },
+  ]
+  const reviewCnt = list.map((p, i) => sp[i]?.reviewCount || p?.reviewCount || null)
+  const reviewScore = list.map((p, i) => sp[i]?.reviewScore || p?.reviewScore || null)
+  const sellers = sp.map(d => d?.sellerCount || null)
+  const trends = reports.slice(0, list.length).map(getTrendScore)
+  const reviewRows = [
+    { label: '후기 수',    vals: reviewCnt, best: bestOf(reviewCnt, 'max'), bestLabel: '가장 많음', fmt: v => `${v.toLocaleString()}개` },
+    { label: '평점',       vals: reviewScore, best: bestOf(reviewScore, 'max'), fmt: v => `${Number(v).toFixed(1)} / 5` },
+    { label: '판매처 수',  vals: sellers, best: bestOf(sellers, 'max'), fmt: v => `${v.toLocaleString()}곳` },
+    { label: '검색 관심도 (최근 4주 평균)', vals: trends, best: bestOf(trends, 'max'), fmt: v => `${v} / 100` },
+  ]
+
+  // 비교 중인 제품 모두 가격 알림 — 지금 가격보다 내려가면 알려 준다
+  async function alertAll() {
+    if (!isLoggedIn) { navigate('/login'); return }
+    setAlertBusy(true)
+    let ok = 0, dup = 0, fail = ''
+    for (const p of filled) {
+      if (!(p.price > 0)) continue
+      try {
+        const res = await fetch(`${API_BASE}/api/user/alerts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            product_name: p.title, target_price: p.price - 1, current_price: p.price,
+            product_url: p.link ?? '', alert_type: 'below', image: p.image || null,
+          }),
+        })
+        if (res.ok) ok += 1
+        else if (res.status === 409) dup += 1
+        else {
+          const j = await res.json().catch(() => ({}))
+          fail = typeof j.detail === 'string' ? j.detail : '알림을 등록하지 못했어요'
+          break
+        }
+      } catch { fail = '알림을 등록하지 못했어요'; break }
+    }
+    setAlertBusy(false)
+    const parts = []
+    if (ok) parts.push(`${ok}개 등록했어요 · 지금 가격보다 내려가면 알려 드려요`)
+    if (dup) parts.push(`${dup}개는 이미 등록되어 있어요`)
+    if (fail) parts.push(fail)
+    setAlertMsg(parts.join(' · '))
   }
 
-  const prices    = list.map(p => p?.price > 0 ? p.price : null)
-  const trends    = reports.slice(0, list.length).map(getTrendScore)
-  const newsCnts  = reports.slice(0, list.length).map(r => r?.news?.items?.length ?? null)
-  const ytCnts    = reports.slice(0, list.length).map(r => r?.youtube?.items?.length ?? null)
-
-  const priceWin  = winnerIdx(prices,   'min')
-  const trendWin  = winnerIdx(trends,   'max')
-  const newsWin   = winnerIdx(newsCnts, 'max')
-  const ytWin     = winnerIdx(ytCnts,   'max')
-
-  const rows = [
-    { label: '가격',       vals: prices,   win: priceWin,  fmt: v => `${v.toLocaleString()}원` },
-    { label: '검색 관심도', vals: trends,   win: trendWin,  fmt: v => `${v} / 100` },
-    { label: '최신 뉴스',  vals: newsCnts, win: newsWin,   fmt: v => `${v}건` },
-    { label: 'YouTube',    vals: ytCnts,   win: ytWin,     fmt: v => `${v}개` },
-  ]
+  function askAi() {
+    const q = filled.length >= 2
+      ? `${filled.map(p => p.title).join(' vs ')} 중에 뭘 사면 좋을까요?`
+      : ''
+    navigate('/chat', { state: { q } })
+  }
 
   return (
     <div className={styles.page}>
@@ -679,168 +621,88 @@ export default function Compare() {
           )}
         </div>
 
-        {/* 슬롯 그리드 */}
-        <div className={`${styles.grid} ${list.length === 3 ? styles.grid3 : ''} ${list.filter(Boolean).length === 2 && !thirdSlotOpen ? styles.gridWithCollapsed : ''}`}>
-          {Array.from({ length: Math.min(list.length + 1, MAX_SLOTS) }).map((_, idx) => {
-            const product = list[idx]
-            if (product) {
-              return (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  report={reports[idx]}
-                  loading={loading[idx]}
-                  onRemove={() => remove(idx)}
-                  isWinner={trendWin === idx}
-                />
-              )
-            }
-            const isCollapsible = list.filter(Boolean).length >= 2
-            return (
-              <SearchSlot
-                key={`slot-${idx}`}
-                slotNum={idx + 1}
-                onAdd={p => { add(p, idx); setThirdSlotOpen(false) }}
-                alreadyIds={alreadyIds}
-                collapsible={isCollapsible}
-                isOpen={isCollapsible ? thirdSlotOpen : true}
-                onOpen={() => setThirdSlotOpen(true)}
-              />
-            )
-          })}
+        {/* 비교 머리 — 제품 카드 (스크롤해도 위에 붙어 있음) */}
+        <div
+          className={styles.headGrid}
+          style={{
+            gridTemplateColumns: filled.length >= 2 && list.length < MAX_SLOTS && !thirdSlotOpen
+              ? `repeat(${filled.length}, minmax(0, 1fr)) 96px`        // 3번째 칸은 접힌 "제품 추가" 버튼만
+              : `repeat(${Math.min(list.length + 1, MAX_SLOTS)}, minmax(0, 1fr))`,
+          }}
+        >
+          {list.map((product, idx) => product && (
+            <HeadCard
+              key={product.id}
+              product={product}
+              spec={sp[idx]}
+              isCheapest={cheapest.includes(idx)}
+              onRemove={() => { remove(idx); setAlertMsg('') }}
+              onReport={() => navigate(`/report/${encodeURIComponent(product.id)}`, { state: { product, category: product.category || compareCategory || '제품' } })}
+            />
+          ))}
+          {list.length < MAX_SLOTS && (
+            <SearchSlot
+              key={`slot-${list.length}`}
+              slotNum={list.length + 1}
+              onAdd={p => { add(p, list.length, compareCategory); setThirdSlotOpen(false) }}
+              alreadyIds={alreadyIds}
+              collapsible={filled.length >= 2}
+              isOpen={filled.length >= 2 ? thirdSlotOpen : true}
+              onOpen={() => setThirdSlotOpen(true)}
+            />
+          )}
         </div>
 
-        {/* 항목별 비교 테이블 (2개 이상 추가됐을 때) */}
         {filled.length >= 2 && (
-          <div className={styles.summary}>
-            <h2 className={styles.summaryTitle}>항목별 비교</h2>
-
-            <div className={styles.cmpTable} style={{ '--cols': list.length }}>
-              {/* 헤더 */}
-              <div className={styles.cmpHead}>
-                <span className={styles.cmpRowLabel} />
-                {list.map((p, i) => (
-                  <span key={i} className={styles.cmpHeadCell}>
-                    {p?.brand || `제품 ${i + 1}`}
-                  </span>
-                ))}
-              </div>
-
-              {/* 데이터 행 */}
-              {rows.map(row => (
-                <div key={row.label} className={styles.cmpRow}>
-                  <span className={styles.cmpRowLabel}>{row.label}</span>
-                  {list.map((_, i) => {
-                    const v = row.vals[i]
-                    return (
-                      <span
-                        key={i}
-                        className={`${styles.cmpCell} ${row.win === i ? styles.winner : ''}`}
-                      >
-                        {v !== null && v !== undefined ? row.fmt(v) : '—'}
-                        {row.win === i && <span className={styles.winIcon}><Star size="1em" fill="currentColor" /></span>}
-                      </span>
-                    )
-                  })}
-                </div>
-              ))}
+          <>
+            <div className={styles.tblToolbar}>
+              <p className={styles.tblHint}>
+                {specLoading ? '제품 세부 정보를 불러오는 중이에요…' : '더 나은 값에 표시가 붙어요 · 사양은 에누리 상품 정보 기준'}
+              </p>
+              <label className={styles.diffToggle}>
+                <input type="checkbox" checked={diffOnly} onChange={e => setDiffOnly(e.target.checked)} />
+                다른 점만 보기
+              </label>
             </div>
 
-            {/* 가격 요약 */}
-            {priceWin !== null && (() => {
-              const cheapest = list[priceWin]
-              const others   = list.filter((_, i) => i !== priceWin && list[i]?.price > 0)
-              const maxOther = Math.max(...others.map(p => p.price))
-              const diff     = maxOther - cheapest.price
-              return diff > 0 ? (
-                <p className={styles.priceDiff}>
-                  {withSubject(cheapest.brand || `제품 ${priceWin + 1}`)} 가장 저렴해요 —
-                  최대 {diff.toLocaleString()}원 차이
+            <CmpTable title="가격" rows={priceRows} names={names} diffOnly={diffOnly} />
+            <CmpTable title="세부 정보" rows={detailRows} names={names} diffOnly={diffOnly} />
+            <CmpTable title="후기 · 관심" rows={reviewRows} names={names} diffOnly={diffOnly} />
+
+            {/* AI 한 줄 정리 + 버튼 */}
+            <section className={styles.aiBox}>
+              <div className={styles.aiBoxHead}><Sparkles size="1em" /> AI 한 줄 정리</div>
+              {!isLoggedIn ? (
+                <p className={styles.aiBoxText}>
+                  <Lock size="1em" /> 로그인하면 두 제품이 각각 어떤 분께 맞는지 AI가 정리해 드려요
                 </p>
-              ) : null
-            })()}
-          </div>
-        )}
-
-        {/* AI 비교 분석 섹션 */}
-        {filled.length >= 2 && (
-          isLoggedIn ? (
-            <div className={styles.aiSection}>
-              <div className={styles.aiHeader}>
-                <span className={styles.aiBadge}>AI</span>
-                <h2 className={styles.aiTitle}>AI 비교 분석</h2>
-                <span className={styles.aiPowered}>powered by Groq</span>
-              </div>
-
-              {aiCmpLoading && (
-                <div className={styles.aiLoading}>
-                  <div className={styles.aiSpinner} />
-                  <span>AI가 두 제품을 분석 중이에요...</span>
-                </div>
-              )}
-
-              {aiCompare && !aiCmpLoading && (
+              ) : aiCmpLoading ? (
+                <p className={styles.aiBoxText}>후기와 뉴스를 읽고 정리하는 중이에요…</p>
+              ) : aiCompare?.products?.length && !aiCompare.error ? (
                 <>
-                  <div className={styles.winnerBanner}>
-                    <span className={styles.winnerBannerLabel}>추천 제품</span>
-                    <p className={styles.winnerBannerName}>
-                      {filled[aiCompare.winner]?.title}
-                    </p>
-                    <p className={styles.winnerBannerReason}>{aiCompare.winner_reason}</p>
-                  </div>
-
-                  <div className={styles.aiGrid}>
-                    {aiCompare.products.map((p, i) => (
-                      <div
-                        key={i}
-                        className={`${styles.aiCard} ${aiCompare.winner === i ? styles.aiCardWinner : ''}`}
-                      >
-                        <div className={styles.aiCardTop}>
-                          {aiCompare.winner === i && (
-                            <span className={styles.crownBadge}><Crown size="1em" /> 추천</span>
-                          )}
-                          <p className={styles.aiProductName}>{filled[i]?.title}</p>
-                          <div className={styles.aiScoreRow}>
-                            <span className={styles.aiScoreNum}>{p.score}</span>
-                            <span className={styles.aiScoreMax}> / 5</span>
-                          </div>
-                        </div>
-                        <p className={styles.aiSummary}>{p.summary}</p>
-                        <div className={styles.prosConsGrid}>
-                          <div className={styles.prosList}>
-                            <span className={styles.prosLabel}>장점</span>
-                            <ul className={styles.pcUl}>
-                              {p.pros.map((item, j) => <li key={j}>{item}</li>)}
-                            </ul>
-                          </div>
-                          <div className={styles.consList}>
-                            <span className={styles.consLabel}>단점</span>
-                            <ul className={styles.pcUl}>
-                              {p.cons.map((item, j) => <li key={j}>{item}</li>)}
-                            </ul>
-                          </div>
-                        </div>
+                  <div className={styles.aiFitGrid}>
+                    {aiCompare.products.slice(0, 2).map((p, i) => (p.fit || p.summary) && (
+                      <div key={i} className={`${styles.aiFit} ${aiCompare.winner === i ? styles.aiFitPick : ''}`}>
+                        <p className={styles.aiFitWho}>이런 분께 · {names[i]}</p>
+                        <p className={styles.aiFitText}>{p.fit || p.summary}</p>
                       </div>
                     ))}
                   </div>
-
-                  <div className={styles.verdict}>
-                    <span className={styles.verdictLabel}>AI 종합 의견</span>
-                    <p className={styles.verdictText}>{aiCompare.verdict}</p>
-                  </div>
+                  {aiCompare.verdict && <p className={styles.aiBoxText}>{aiCompare.verdict}</p>}
+                  {filled.length > 2 && <p className={styles.aiBoxNote}>AI 정리는 앞의 두 제품 기준이에요</p>}
                 </>
+              ) : (
+                <p className={styles.aiBoxText}>이번에는 AI 정리를 만들지 못했어요. 아래 버튼으로 AI 상담원에게 직접 물어보세요.</p>
               )}
-            </div>
-          ) : (
-            <div className={styles.aiGate}>
-              <span className={styles.aiGateIcon}><Lock size="1em" /></span>
-              <p className={styles.aiGateTitle}>AI 비교는 회원 전용이에요</p>
-              <p className={styles.aiGateSub}>로그인하면 두 제품을 AI로 비교해볼 수 있어요</p>
-              <button className={styles.aiGateBtn} onClick={() => navigate('/login')}>
-               로그인하기 <ArrowRight size="1em" />
-              </button>
-            </div>
-          )
+              <div className={styles.aiBoxBtns}>
+                <button className={styles.aiAskBtn} onClick={askAi}><MessageCircle size="1em" /> AI에게 물어보기</button>
+                <button className={styles.aiAlertBtn} onClick={alertAll} disabled={alertBusy}>
+                  <Bell size="1em" /> {alertBusy ? '등록 중…' : `${filled.length === 2 ? '두' : '세'} 제품 가격 알림 받기`}
+                </button>
+              </div>
+              {alertMsg && <p className={styles.aiBoxNote}>{alertMsg}{' '}<button className={styles.linkBtn} onClick={() => navigate('/alerts')}>가격 알림 관리</button></p>}
+            </section>
+          </>
         )}
 
       </div>
