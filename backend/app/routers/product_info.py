@@ -49,6 +49,7 @@ def _brief(it: dict) -> dict:
         "release": it.get("release"),
         "colors": sp.get("colors") or [],
         "capacity": sp.get("capacity"),
+        "finish": sp.get("finish"),
         "types": sp.get("types") or [],
     }
 

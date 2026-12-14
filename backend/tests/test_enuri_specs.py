@@ -74,3 +74,35 @@ def test_series_name():
     assert _series_name("LG전자 디오스 AI 오브제컬렉션 김치톡톡 Z490MEEF11", "Z490MEEF11") == "LG전자 디오스 AI 오브제컬렉션 김치톡톡"
     assert _series_name("Z490MEEF11", "Z490MEEF11") == ""
     assert _series_name("LG전자 통돌이 T21MX9A", None) == ""
+
+
+FRIDGE = [   # 2026-12 에누리 "LG전자 디오스 오브제컬렉션 T875MEE111" 앞쪽 사양 모양
+    {"values": [_v("양문형냉장고")]},
+    {"label": {"raw": "총용량"}, "values": [_v("870L")]},
+    {"values": [_v("4도어")]},
+    {"label": {"raw": "냉장"}, "values": [_v("503L")]},
+    {"label": {"raw": "냉동"}, "values": [_v("367L")]},
+    {"values": [_v("1등급(24.08 기준)")]},
+    {"label": {"raw": "홈바"}, "values": [_v("매직스페이스")]},
+    {"values": [_v("큐브(각얼음)")]},
+    {"label": {"raw": "색상"}, "values": [_v("베이지")]},
+    {"groupName": "디자인", "values": [
+        {"label": {"raw": "재질"}, "values": [_v("네이처(메탈)")]},
+        {"label": {"raw": "후면핸들포함크기(가로x세로x깊이)"}, "values": [_v("912x1853x930mm")]},
+    ]},
+]
+
+
+def test_fridge_labeled_head():
+    sp = parse_specs(FRIDGE)
+    assert sp["kind"] == "양문형냉장고"
+    assert sp["capacity"] == "870L"
+    assert sp["types"] == ["4도어"]
+    assert sp["energy"] == "1등급(24.08 기준)"
+    assert sp["colors"] == ["베이지"]
+    assert sp["finish"] == "네이처(메탈)"
+    assert sp["size"] == "912x1853x930mm"
+    main = sp["groups"][0]
+    assert main["name"] == "주요 사양"
+    assert ["냉장", "503L"] in main["rows"] and ["홈바", "매직스페이스"] in main["rows"]
+    assert main["features"] == ["큐브(각얼음)"]
