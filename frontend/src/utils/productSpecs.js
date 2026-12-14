@@ -67,3 +67,8 @@ export function swatchColor(name) {
   const hit = SWATCH.find(([w]) => (name || '').includes(w))
   return hit ? hit[1] : null
 }
+
+// 색 이름에서 기본 색 낱말만 (에센스화이트 → 화이트 · "(상단) 크림그레이 (하단) 에센스화이트" → 크림 · 그레이 · 화이트)
+export function baseColors(name) {
+  return SWATCH.map(([w]) => w).filter(w => (name || '').includes(w))
+}

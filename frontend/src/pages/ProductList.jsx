@@ -6,7 +6,7 @@ import TrendBlock from '../components/common/TrendBlock'
 import styles from '../styles/ProductList.module.css'
 import { API_BASE } from '../config'
 import { normalizeBrand } from '../utils/brands'
-import { kindLabel, capacityNum } from '../utils/productSpecs'
+import { kindLabel, capacityNum, baseColors, swatchColor } from '../utils/productSpecs'
 import { ArrowLeft, ArrowRight, House, Package } from 'lucide-react'
 
 const PAGE_SIZE = 15
@@ -73,18 +73,19 @@ export default function ProductList() {
   const priceOn = !!priceRange && !(priceRange.min === 0 && priceRange.max === Infinity)
   const [kind, setKind] = useState(null)          // 세부 분류 (예: 드럼세탁기)
   const [capIdx, setCapIdx] = useState(null)      // 용량 구간 번호
+  const [color, setColor] = useState(null)        // 기본 색 (화이트 · 베이지 …)
   // 김치냉장고를 고르면 용량 구간도 김치냉장고 기준으로
   const capRanges = CAPACITY_FILTERS[kind === '김치냉장고' ? '김치냉장고' : category] ?? null
   const capRange = capRanges && capIdx !== null ? capRanges[capIdx] : null
-  useEffect(() => { setKind(null); setCapIdx(null) }, [category])
-  const filtering = selectedBrands.length > 0 || priceOn || !!kind || !!capRange
+  useEffect(() => { setKind(null); setCapIdx(null); setColor(null) }, [category])
+  const filtering = selectedBrands.length > 0 || priceOn || !!kind || !!capRange || !!color
   // 제조사를 하나만 고르면 검색어에도 넣어서 그 제조사 상품을 넉넉히 받아 온다 (예: "냉장고 삼성")
   const brandWord = selectedBrands.length === 1 ? selectedBrands[0] : ''
   const fetchPage = filtering ? 1 : page
 
   useEffect(() => {
     setPage(1)
-  }, [category, searchTerm, sort.label, filtering, brandWord, kind, capIdx])
+  }, [category, searchTerm, sort.label, filtering, brandWord, kind, capIdx, color])
 
   // 세부 분류 칩: 관련도 상위 100개에 실제로 있는 분류만 (많은 순)
   useEffect(() => { loadBrandPool() }, [poolKey])
@@ -93,6 +94,13 @@ export default function ProductList() {
     const k = productKind(p)
     if (k) kindCounts[k] = (kindCounts[k] || 0) + 1
   }
+  // 색상 칩: 상위 100개(종류를 골랐으면 그 종류)에 실제로 있는 기본 색만 (많은 순)
+  const colorCounts = {}
+  for (const p of (brandPool.key === poolKey ? brandPool.items : null) ?? []) {
+    if (kind && productKind(p) !== kind) continue
+    for (const c of new Set((p.specs?.colors ?? []).flatMap(baseColors))) colorCounts[c] = (colorCounts[c] || 0) + 1
+  }
+  const colorChips = Object.entries(colorCounts).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([c]) => c)
   const fixedKinds = FIXED_KINDS[category] ?? []
   const kinds = [
     ...fixedKinds,
@@ -141,6 +149,7 @@ export default function ProductList() {
     .filter(p => selectedBrands.length === 0 || selectedBrands.includes(normalizeBrand(p.brand)))
     .filter(p => !priceOn || (p.price >= priceRange.min && p.price <= priceRange.max))
     .filter(p => !kind || productKind(p) === kind)
+    .filter(p => !color || (p.specs?.colors ?? []).some(c => c.includes(color)))
     .filter(p => {
       if (!capRange) return true
       const n = capacityNum(p.specs?.capacity)
@@ -206,9 +215,7 @@ export default function ProductList() {
           </p>
         </div>
 
-        <TrendBlock category={category} />
-
-        {(kinds.length >= 2 || capRanges) && (
+        {(kinds.length >= 2 || capRanges || colorChips.length >= 2) && (
           <div className={styles.specFilters}>
             {kinds.length >= 2 && (
               <div className={styles.specRow}>
@@ -218,6 +225,20 @@ export default function ProductList() {
                   {kinds.map(k => (
                     <button key={k} className={`${styles.specChip} ${kind === k ? styles.specChipOn : ''}`}
                       onClick={() => { setKind(kind === k ? null : k); setCapIdx(null) }}>{kindLabel(k)}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {colorChips.length >= 2 && (
+              <div className={styles.specRow}>
+                <span className={styles.specLabel}>색상</span>
+                <div className={styles.specChips}>
+                  <button className={`${styles.specChip} ${!color ? styles.specChipOn : ''}`} onClick={() => setColor(null)}>전체</button>
+                  {colorChips.map(c => (
+                    <button key={c} className={`${styles.specChip} ${color === c ? styles.specChipOn : ''}`}
+                      onClick={() => setColor(color === c ? null : c)}>
+                      <span className={styles.specSwatch} style={{ background: swatchColor(c) }} aria-hidden="true" />{c}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -236,6 +257,8 @@ export default function ProductList() {
             )}
           </div>
         )}
+
+        <TrendBlock category={category} />
 
         <FilterBar
           products={products}
