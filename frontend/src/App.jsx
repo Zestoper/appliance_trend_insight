@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider } from './context/AuthContext'
 import Home from './pages/Home'
+import NotFound from './pages/NotFound'
 import Login from './pages/Login'
 import OAuthCallback from './pages/OAuthCallback'
 import FindPassword from './pages/FindPassword'
@@ -57,6 +58,7 @@ export default function App() {
             <Route path="/privacy"           element={<Privacy />} />
             <Route path="/terms"             element={<Terms />} />
             <Route path="/account-deletion"  element={<AccountDeletion />} />
+            <Route path="*"                  element={<NotFound />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

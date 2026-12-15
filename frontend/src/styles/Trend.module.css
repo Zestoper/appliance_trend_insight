@@ -89,3 +89,10 @@
   .scoreWrap .scoreNum { order: 2; } .scoreWrap .scoreLabel { order: 1; } .scoreWrap .aiTag { order: 3; }
   .itemTitle { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
+
+/* 휴대폰: 품목 칩이 세 줄로 쌓이지 않게 한 줄 가로 스크롤 (2026-12) */
+@media (max-width: 600px) {
+  .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filterBtn { flex: none; }
+}
