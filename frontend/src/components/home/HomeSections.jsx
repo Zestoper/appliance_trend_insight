@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  IconAirConditioning, IconArrowDownRight, IconArrowUpRight, IconBell, IconBellRinging, IconCategory, IconChartLine,
-  IconChevronDown, IconChevronLeft, IconChevronRight, IconClock, IconPlayerPause, IconPlayerPlay, IconDatabase, IconDeviceTv, IconFileAnalytics, IconFridge, IconHeadset,
-  IconInfoCircle, IconMessageCheck, IconMicrowave, IconReceipt2, IconSearch, IconWashDry,
-  IconWashMachine, IconWind, IconX,
+  IconArrowDownRight, IconArrowUpRight, IconBell, IconBellRinging, IconCategory, IconChartLine,
+  IconChevronDown, IconChevronLeft, IconChevronRight, IconClock, IconPlayerPause, IconPlayerPlay, IconDatabase, IconFileAnalytics, IconHeadset,
+  IconInfoCircle, IconMessageCheck, IconReceipt2, IconSearch, 
+  IconX,
 } from '@tabler/icons-react'
 import { PRODUCT_CATEGORIES, isApplianceQuery } from '../../utils/applianceTerms'
+import ApplianceIcon from '../common/ApplianceIcon'
 import s from '../../styles/HomeMain.module.css'
 
 const won = n => `${Number(n).toLocaleString('ko-KR')}원`
@@ -71,14 +72,14 @@ export function HomeHero({ popular, trackedProducts }) {
 
 /* ── 카테고리 ──────────────────────────────────────────────── */
 const CATS = [
-  { name: '냉장고', Icon: IconFridge },
-  { name: '에어컨', Icon: IconAirConditioning },
-  { name: '세탁기', Icon: IconWashMachine },
-  { name: '건조기', Icon: IconWashDry },
-  { name: 'TV', Icon: IconDeviceTv },
-  { name: '제습기', Icon: IconWind },
-  { name: '주방가전', Icon: IconMicrowave, group: '주방가전' },
-  { name: '전체', Icon: IconCategory, group: 'all' },
+  { name: '냉장고' },
+  { name: '에어컨' },
+  { name: '세탁기' },
+  { name: '건조기' },
+  { name: 'TV' },
+  { name: '제습기' },
+  { name: '주방가전', group: '주방가전' },
+  { name: '전체', group: 'all' },
 ]
 
 export function CategoryRow() {
@@ -96,14 +97,14 @@ export function CategoryRow() {
   return (
     <>
       <nav className={s.cats} aria-label="카테고리">
-        {CATS.map(({ name, Icon, group }) => (
+        {CATS.map(({ name, group }) => (
           group ? (
             <button key={name} className={s.cat} onClick={() => setSheet(group)}>
-              <span className={s.catIcon}><Icon size={28} stroke={1.6} /></span>{name}
+              <span className={s.catIcon}><ApplianceIcon name={name} size={34} /></span>{name}
             </button>
           ) : (
             <Link key={name} to={`/products/${encodeURIComponent(name)}`} className={s.cat}>
-              <span className={s.catIcon}><Icon size={28} stroke={1.6} /></span>{name}
+              <span className={s.catIcon}><ApplianceIcon name={name} size={34} /></span>{name}
             </Link>
           )
         ))}
@@ -120,7 +121,9 @@ export function CategoryRow() {
                 {sheet === 'all' && <h4>{g.name}</h4>}
                 <div className={s.sheetItems}>
                   {g.items.map(it => (
-                    <button key={it} onClick={() => navigate(`/products/${encodeURIComponent(it)}`)}>{it}</button>
+                    <button key={it} onClick={() => navigate(`/products/${encodeURIComponent(it)}`)}>
+                      <span className={s.sheetIcon}><ApplianceIcon name={it} size={26} /></span>{it}
+                    </button>
                   ))}
                 </div>
               </div>

@@ -86,8 +86,8 @@
 .cats { display: flex; justify-content: space-between; gap: 12px; padding: 36px 0; border-bottom: 1px solid var(--ln); }
 .cats > * { width: 64px; flex: none; white-space: nowrap; }
 .cat { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--ink) !important; }
-.catIcon { width: 64px; height: 64px; border-radius: 50%; background: var(--sky-l); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; }
-.cat:hover .catIcon { background: var(--sky); color: #0C2A44; }
+.catIcon { width: 64px; height: 64px; border-radius: 20px; background: var(--sky-l); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; --icon-accent: var(--sky); transition: transform .15s ease, background .15s ease; }
+.cat:hover .catIcon { transform: translateY(-2px); background: var(--card, #fff); box-shadow: inset 0 0 0 1.5px var(--sky); }
 @media (max-width: 700px) { .cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 22px; } .cats > * { width: auto; } }
 .sheetBack { position: fixed; inset: 0; background: rgba(9, 20, 36, 0.45); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sheet { background: var(--surface); border-radius: 16px; width: 100%; max-width: 560px; max-height: 80vh; overflow: auto; padding: 22px 24px; border: 1px solid var(--ln); }
@@ -96,7 +96,8 @@
 .sheetGroup { margin-top: 16px; }
 .sheetGroup h4 { margin: 0 0 8px; font-size: 14px; color: var(--g1); font-weight: 600; }
 .sheetItems { display: flex; flex-wrap: wrap; gap: 8px; }
-.sheetItems button { border: 1px solid var(--ln) !important; padding: 8px 14px !important; border-radius: 20px; font-size: 15px; min-height: 40px; }
+.sheetItems button { border: 1px solid var(--ln) !important; padding: 6px 14px 6px 8px !important; border-radius: 22px; font-size: 15px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.sheetIcon { width: 32px; height: 32px; border-radius: 10px; background: var(--sky-l); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; --icon-accent: var(--sky); }
 .sheetItems button:hover { border-color: var(--sky-t) !important; color: var(--sky-t); }
 
 /* ── 공통 섹션 머리 ── */
