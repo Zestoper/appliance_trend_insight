@@ -110,7 +110,9 @@ export default function Alerts() {
                           : null}
                       {business && a.vs_hist_pct != null && (
                         <span className={s.chip}>
-                          역대 평균보다 {Math.abs(Math.round(a.vs_hist_pct))}% {a.vs_hist_pct < 0 ? '낮음' : '높음'}
+                          {Math.round(a.vs_hist_pct) === 0
+                            ? '역대 평균과 비슷함'
+                            : `역대 평균보다 ${Math.abs(Math.round(a.vs_hist_pct))}% ${a.vs_hist_pct < 0 ? '낮음' : '높음'}`}
                         </span>
                       )}
                       {kDate(a.last_updated) && <span className={s.when}>{kDate(a.last_updated)} 확인</span>}
