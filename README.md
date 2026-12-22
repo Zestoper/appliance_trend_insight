@@ -4,6 +4,11 @@
 ## 시연 영상
 https://github.com/user-attachments/assets/dbc6fe18-7f63-40eb-988b-6548a2e3a6cf
 
+### 화면 미리보기
+![가전무쌍 화면 미리보기](docs/demo.gif)
+
+> 메인 → 냉장고 카테고리 → 제품 상세(검색 관심도 추이 · 최신 뉴스) · 배포된 실제 사이트에서 녹화
+
 **서비스**: https://gajeon.junyoungp.dev
 > 백엔드는 Render 무료 플랜이라 처음 접속 시 서버가 깨어나는 데 최대 1분 정도 걸립니다.
 
