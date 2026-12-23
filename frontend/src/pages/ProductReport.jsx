@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import PriceIndexCard, { usePriceIndex } from '../components/report/PriceIndexCard'
+import { priceDay } from '../utils/priceDay'
 import { HeroSpecs, MonthlyCost, VariantPicker, SpecSections } from '../components/report/ProductSpecs'
 import SimilarProducts from '../components/report/SimilarProducts'
 import { useProductSpecs, kindLabel } from '../utils/productSpecs'
 import Navbar from '../components/common/Navbar'
+import PriceNotice, { usePriceStatus } from '../components/common/PriceNotice'
 import styles from '../styles/ProductReport.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
@@ -345,6 +348,8 @@ function ProductReport() {
   const [aiData,        setAiData]        = useState(null)
   const [aiLoading,     setAiLoading]     = useState(true)
   const [bestPrice,     setBestPrice]     = useState(null)
+  const priceIndex = usePriceIndex(product, category)
+  const alertsPaused = usePriceStatus()?.live === false
   const [isFav, setIsFav] = useState(() => {
     try {
       const favs = JSON.parse(localStorage.getItem('applens_favs') || '[]')
@@ -404,6 +409,7 @@ function ProductReport() {
   // 네이버·다나와 비교 결과가 도착하기 전까지는 목록에서 넘어온 값으로 보여주다가,
   // 비교 결과(더 싼 쪽)가 오면 그걸로 교체한다.
   const effectivePrice  = bestPrice?.price ?? product.price
+  const storedDay       = priceDay(bestPrice ? bestPrice.price_at : product.priceAt)   // 저장된 가격이면 그 날짜
   const effectiveLink   = bestPrice?.link  ?? product.link
   const effectiveSource = bestPrice?.source
     ?? (product.mallName === '다나와 최저가비교' ? '다나와' : product.mallName === '에누리 최저가비교' ? '에누리' : '네이버')
@@ -482,6 +488,8 @@ function ProductReport() {
           <span className={styles.breadcrumbTail}>{name}</span>
         </div>
 
+        <PriceNotice />
+
         {/* ① 히어로 */}
         <div className={styles.hero}>
           {product.image && (
@@ -521,7 +529,7 @@ function ProductReport() {
             )}
             <div className={styles.heroPriceArea}>
               <p className={styles.heroPriceLabel}>
-                현재가 {effectivePrice > 0 && <span className={styles.priceSource}>· {effectiveSource} 기준 최저가</span>}
+                {storedDay ? `${storedDay} 가격` : '현재가'} {effectivePrice > 0 && <span className={styles.priceSource}>· {effectiveSource} 기준 최저가{storedDay && ' · 지금과 다를 수 있어요'}</span>}
               </p>
               <div className={styles.heroPriceRow}>
                 <p className={styles.heroPrice}>
@@ -542,6 +550,8 @@ function ProductReport() {
             <VariantPicker spec={spec} product={product} category={category} />
           </div>
         </div>
+
+        <PriceIndexCard index={priceIndex} />
 
         <SpecSections spec={spec} release={product.release} />
 
@@ -636,7 +646,7 @@ function ProductReport() {
               onClick={() => effectiveLink && window.open(effectiveLink, '_blank')}
               disabled={!effectiveLink}
             >
-              {effectiveSource}에서 최저가로 구매하기 <ArrowRight size="1em" />
+              {effectiveSource}에서 {storedDay ? '지금 가격 보기' : '최저가로 구매하기'} <ArrowRight size="1em" />
             </button>
           </div>
         </div>
@@ -678,7 +688,7 @@ function ProductReport() {
               </>
             ) : (
               <div className={styles.modalResult}>
-                {alertDone === 'ok'  && <><p className={styles.modalResultIcon}><CircleCheck size="1em" /></p><p>알림이 등록됐습니다!<br/><span>가격 알림 화면에서 확인할 수 있어요</span></p></>}
+                {alertDone === 'ok'  && <><p className={styles.modalResultIcon}><CircleCheck size="1em" /></p><p>알림이 등록됐습니다!<br/><span>{alertsPaused ? '지금은 새 가격이 들어오지 않아요. 다시 들어오면 그때부터 알려 드려요' : '가격 알림 화면에서 확인할 수 있어요'}</span></p></>}
                 {alertDone === 'dup' && <><p className={styles.modalResultIcon}><TriangleAlert size="1em" /></p><p>이미 등록된 알림이에요</p></>}
                 {alertDone === 'err' && <><p className={styles.modalResultIcon}><CircleX size="1em" /></p><p>{alertErr || '알림을 등록하지 못했어요. 잠시 후 다시 시도해 주세요'}{alertErr.includes('까지') && <><br/><span>가격 알림 화면에서 안 쓰는 알림을 지우면 새로 등록할 수 있어요</span></>}</p>
                   {alertErr.includes('까지') && <button className={styles.modalBtn} style={{ marginBottom: 8 }} onClick={() => navigate('/alerts')}>가격 알림 관리하기</button>}</>}

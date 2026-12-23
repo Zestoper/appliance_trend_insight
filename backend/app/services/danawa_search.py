@@ -4,7 +4,11 @@ import json
 import re
 import time
 
+from datetime import datetime, timedelta, timezone
+
 import httpx
+
+from app.services.live_price import live_fetch_on
 from bs4 import BeautifulSoup
 
 from app.config import CATEGORY_RULES
@@ -70,7 +74,9 @@ _blocked: dict[str, float] = {}
 
 
 def danawa_blocked(route: str) -> bool:
-    """route: "search" · "list" · "info" """
+    """route: "search" · "list" · "info" (가격 가져오기 스위치가 꺼져 있으면 전부 막힌 것으로 본다)"""
+    if not live_fetch_on():
+        return True
     at = _blocked.get(route)
     return bool(at) and time.time() - at < _BLOCK_TTL
 
@@ -547,6 +553,14 @@ async def danawa_search_products(
     한 번의 요청 결과 안에서 필터링·정렬·페이지네이션을 전부 처리한다."""
     q = _danawa_query(query)
     raw, stored_at = await _fetch_items_or_stored(q)
+    if stored_at and not live_fetch_on():
+        # 가격 이력에서 찾은 상품은 저장된 가격이 뒷날짜로 다시 쌓인 줄일 수 있다 → 실제로 가져온 마지막 시각을 넘지 않게
+        from app.services.live_price import last_price_at
+        try:
+            if (at := await last_price_at()):
+                stored_at = min(stored_at, datetime.fromisoformat(at).timestamp())
+        except Exception as e:
+            print(f"[danawa] 마지막 가격 시각 확인 실패: {type(e).__name__}: {e}")
     items = _filter_sort(raw, query, category, sort)
 
     # 에누리 결과면 1페이지(40개)만 받아 둔 상태다 — 사용자가 목록을 넘겨 모자라면 그때 다음 페이지를 이어 받는다
@@ -582,9 +596,10 @@ async def danawa_search_products(
         result["more_available"] = True
     if stored_at:
         # 화면에서 "다나와에서 못 받아와 ○월 ○일에 저장된 정보예요"를 보여 줄 수 있게 알려 준다 (점검 · 403 차단 모두)
-        from datetime import datetime, timezone, timedelta
         result["stale"] = True
         result["stale_at"] = datetime.fromtimestamp(stored_at, timezone(timedelta(hours=9))).isoformat(timespec="minutes")
+        # 제품 상세 · 비교로 넘어가도 언제 가격인지 알 수 있게 상품마다 붙인다
+        result["items"] = [{**it, "priceAt": result["stale_at"]} for it in page_items]
     return result
 
 

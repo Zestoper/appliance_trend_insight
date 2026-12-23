@@ -159,6 +159,13 @@ async def gather_data(plan: dict, cond: QueryConditions, rag) -> dict:
         except Exception as e:
             print(f"[Agent] 시장 통계 조회 실패: {e}")
 
+    if cond.category:
+        try:
+            from app.services.price_index import price_index
+            data["price_index"] = await price_index(cond.category)
+        except Exception as e:
+            print(f"[Agent] 물가지수 조회 실패: {e}")
+
     if rag is not None and (plan.get("need_reviews") or plan.get("need_products")):
         try:
             q = (plan.get("search_query") or cond.raw).strip()
@@ -181,11 +188,14 @@ def data_to_text(data: dict) -> str:
     from app.services.market_answer import stats_for_llm
     parts = []
     if data.get("products"):
-        head = "[상품 데이터] (오늘 기준 실제 판매 중인 제품"
+        head = "[상품 데이터] (실제 판매 제품 · 가격은 저장된 값이라 지금과 다를 수 있음"
         head += " · 조건에 맞는 게 없어 가장 가까운 가격대)" if data.get("nearest") else ")"
         parts.append(head + "\n" + "\n".join(_product_line(p) for p in data["products"]))
     if data.get("market"):
         parts.append("[시장 데이터]\n" + stats_for_llm(data["market"]))
+    if data.get("price_index"):
+        from app.services.price_index import index_for_llm
+        parts.append("[품목 가격 추이]\n" + index_for_llm(data["price_index"]))
     if data.get("reviews"):
         parts.append("[후기·뉴스]\n" + "\n".join(f"- {c[:200]}" for c in data["reviews"]))
     return "\n\n".join(parts) if parts else "(조회된 데이터 없음)"
@@ -201,7 +211,9 @@ _ANSWER_RULES = """
 3. 데이터에 없는 일반 개념·고르는 요령·기술 설명은 일반 지식으로 답해도 됩니다. 그 문장 끝에 "(일반 정보)"를 붙이세요.
 4. 가격·평점·재고·출시일·점유율처럼 바뀌는 숫자는 데이터에 있는 것만 쓰세요. 없으면 "자료에서 확인되지 않아요"라고 하세요.
 5. 3~8줄로 자연스럽게 답하고 필요할 때만 목록을 쓰세요. 마크다운은 ##, ###, -, 1. 와 **굵게**만 쓰세요.
-6. 출처 번호는 쓰지 마세요. 반드시 한국어로만 답하세요.
+6. 살 때인지 · 가격이 오르내렸는지를 물으면 [품목 가격 추이]를 근거로 답하고 몇 월 기준인지 함께 말하세요.
+   품목 평균이라 특정 모델의 가격 변화처럼 말하면 안 됩니다. 묻지 않았으면 꺼내지 마세요.
+7. 출처 번호는 쓰지 마세요. 반드시 한국어로만 답하세요.
 """
 
 
@@ -289,7 +301,7 @@ async def answer_agent(query: str, base: QueryConditions, rag,
         "h": cond.household, "s": cond.extras.get("sort"),
         "shown": (context or {}).get("shown_titles", [])[-3:],
     }, ensure_ascii=False, sort_keys=True)
-    cache_key = "chat:v6:agent:" + hashlib.md5(key_src.encode("utf-8")).hexdigest()
+    cache_key = "chat:v7:agent:" + hashlib.md5(key_src.encode("utf-8")).hexdigest()
     cached = await _cache_get(cache_key)
     if cached and _cacheable(cached.get("report")):
         return {**cached, "answered_by": "cache", "_cond": cond}

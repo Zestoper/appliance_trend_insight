@@ -251,6 +251,7 @@ async def get_best_price(query: str = Query(..., min_length=1), category: str = 
         "link":      best["link"],
         "mallName":  best.get("mallName", ""),
         "source":    source,
+        "price_at":  best.get("priceAt"),   # 저장된 가격이면 그 시각 (화면이 '현재가'라고 쓰지 않게)
     }
 
 
