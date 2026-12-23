@@ -99,3 +99,29 @@ def test_stored_price_date_never_later_than_last_fetch(off, monkeypatch):
         return [{"id": "enuri:1", "title": "LG전자 냉장고 T875MEE111", "price": 2205290, "brand": "LG전자"}], 1797951600.0
     monkeypatch.setattr(ss, "load_fallback", stored)
     assert asyncio.run(d.danawa_search_products("T875MEE111"))["stale_at"] == "2026-12-22T11:53+09:00"
+
+
+def _trend(monkeypatch, built="2026-12-14T09:10:00+09:00"):
+    """저장된 품목 순위가 있는 상태에서 /api/trend?category=TV 를 부른다 → (응답, 새로 만들기 시작한 품목)"""
+    from datetime import datetime
+
+    import app.routers.analysis as a
+    started = []
+    monkeypatch.setattr(a, "_trend_refresh_background", lambda key, cat: started.append(key))
+    item = {"id": "enuri:1", "title": "TV", "price": 1000}
+    monkeypatch.setitem(a._trend_cache, "TV", (datetime.fromisoformat(built).timestamp(), {"items": [item]}))
+    result = asyncio.run(a.get_trend("TV"))
+    assert "priceAt" not in item      # 저장해 둔 원본은 바꾸지 않는다
+    return result, started
+
+
+def test_trend_tells_when_price_was_taken_and_does_not_rebuild(off, monkeypatch):
+    result, started = _trend(monkeypatch)
+    assert result["items"][0]["priceAt"] == "2026-12-14T09:10+09:00"
+    assert started == []
+
+
+def test_trend_rebuilds_when_live(monkeypatch):
+    result, started = _trend(monkeypatch)
+    assert "priceAt" not in result["items"][0]
+    assert started == ["TV"]

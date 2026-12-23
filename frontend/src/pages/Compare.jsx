@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
+import PriceDateLine from '../components/common/PriceDateLine'
 import styles from '../styles/Compare.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
@@ -395,6 +396,7 @@ export default function Compare() {
         <div className={styles.titleRow}>
           <h1 className={styles.title}>제품 비교</h1>
           <p className={styles.subtitle}>최대 3개 제품을 나란히 비교해보세요</p>
+          <PriceDateLine day={lastDay} />
         </div>
 
         {/* 제품 고르기 — 품목 탭 한 줄 · 검색 + 필터 한 줄 · 줄 목록 (유아이볼 필터 · 목록 패턴) */}
@@ -498,7 +500,7 @@ export default function Compare() {
                             <span className={styles.pickName}>{p.title}</span>
                             <span className={styles.pickPrice}>
                               {p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}
-                              {priceBasis(p) && <small className={styles.priceBasis}>{priceBasis(p)}</small>}
+                              {priceDay(p.priceAt) && priceDay(p.priceAt) !== lastDay && <small className={styles.priceBasis}>{priceBasis(p)}</small>}
                             </span>
                           </span>
                           <button

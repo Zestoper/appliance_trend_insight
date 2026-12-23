@@ -7,3 +7,6 @@
 }
 .notice svg { flex: none; margin-top: 2px; }
 .notice b { color: var(--ink); font-weight: 700; }
+
+/* 제목 아래 가격 기준일 한 줄 */
+.line { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); word-break: keep-all; text-wrap: pretty; }

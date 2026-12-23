@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import styles from '../styles/Trend.module.css'
 import { API_BASE } from '../config'
+import { priceDay } from '../utils/priceDay'
 import { useStoredDay } from '../utils/priceStatus'
 import { IconPhoto, IconStarFilled } from '@tabler/icons-react'
 
@@ -97,7 +98,7 @@ function RankRow({ item, rank, onClick }) {
 
 export default function Trend() {
   const navigate = useNavigate()
-  const day = useStoredDay()
+  const storedDay = useStoredDay()
   const [cache, setCache] = useState({})
   const [active, setActive] = useState('전체')
   const [loading, setLoading] = useState(true)
@@ -138,6 +139,7 @@ export default function Trend() {
   }, [])
 
   const items = cache[active] ?? []
+  const day = priceDay(items[0]?.priceAt) ?? storedDay   // 품목마다 순위를 만든 날이 다르다
 
   return (
     <div className={styles.page} data-scroll-container>

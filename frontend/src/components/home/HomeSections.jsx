@@ -9,6 +9,7 @@ import {
 import { priceDay } from '../../utils/priceDay'
 import { PRODUCT_CATEGORIES, isApplianceQuery } from '../../utils/applianceTerms'
 import ApplianceIcon from '../common/ApplianceIcon'
+import PriceDateLine from '../common/PriceDateLine'
 import s from '../../styles/HomeMain.module.css'
 
 const won = n => `${Number(n).toLocaleString('ko-KR')}원`
@@ -305,12 +306,15 @@ export function DealCards({ deals, loading }) {
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHover(false) }}>
       <div className={s.sh}>
-        <h2>{oldDay ? '값이 내렸던 가전' : '지금 사기 좋은 가전'}<small>{oldDay ? `${oldDay} 기준` : '30일 가격 기준'}</small>
-          <Info label="선정 기준">
-            최근 30일 안에 최저가를 새로 찍었거나 30일 평균보다 2% 넘게 내려간 제품을 골라요.
-            품목 탭에서는 그 품목에서 매일 가격을 모으는 제품을 많이 내린 순으로 보여 주고 조건에 맞는 제품에만 최저가 표시를 붙여요. 가격 기록이 7일보다 짧은 제품은 그래프 없이 보여드려요.
-          </Info>
-        </h2>
+        <div>
+          <h2>{oldDay ? '값이 내렸던 가전' : '지금 사기 좋은 가전'}<small>30일 가격 기준</small>
+            <Info label="선정 기준">
+              최근 30일 안에 최저가를 새로 찍었거나 30일 평균보다 2% 넘게 내려간 제품을 골라요.
+              품목 탭에서는 그 품목에서 매일 가격을 모으는 제품을 많이 내린 순으로 보여 주고 조건에 맞는 제품에만 최저가 표시를 붙여요. 가격 기록이 7일보다 짧은 제품은 그래프 없이 보여드려요.
+            </Info>
+          </h2>
+          <PriceDateLine day={oldDay} />
+        </div>
         {canSlide && (
           <div className={s.railCtrl}>
             <button className={s.railPlay} onClick={() => setStopped(v => !v)} aria-pressed={stopped}>
@@ -437,7 +441,7 @@ export function AlertCard({ isLoggedIn, name, alerts, summary, paused }) {
     return (
       <div className={s.alert}>
         <h3>원하는 가격이 되면<br />바로 알려드려요</h3>
-        <p>목표 가격을 정해 두면 그 가격에 도달하거나 30일 최저가가 갱신될 때 알림을 보내드려요.{paused && ' 지금은 새 가격이 들어오지 않아 알림이 잠시 쉬고 있어요.'}</p>
+        <p>목표 가격을 정해 두면 그 가격에 도달하거나 30일 최저가가 갱신될 때 알림을 보내드려요.{paused && ' 새 가격을 준비하고 있어서 알림은 잠시 쉬어요.'}</p>
         <button className={s.alertCta} onClick={() => navigate('/login')}>로그인하고 알림 설정하기</button>
       </div>
     )
@@ -450,7 +454,7 @@ export function AlertCard({ isLoggedIn, name, alerts, summary, paused }) {
     <div className={s.alert}>
       <h3>{name ? `${name}님의 ` : ''}가격 알림</h3>
       <p>
-        {paused ? '지금은 새 가격이 들어오지 않아 알림이 잠시 쉬고 있어요.' : '목표가에 도달하거나 30일 최저가가 갱신되면 바로 알려드려요.'}
+        {paused ? '새 가격을 준비하고 있어서 알림은 잠시 쉬어요.' : '목표가에 도달하거나 30일 최저가가 갱신되면 바로 알려드려요.'}
         {count != null && ` 지금 ${count}개 등록됨${limit ? ` · 최대 ${limit}개` : ''}`}
       </p>
       {list.length > 0 ? (

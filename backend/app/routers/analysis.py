@@ -3,7 +3,7 @@ import json as _json
 import logging
 import math
 import re
-from datetime import date, timedelta, datetime
+from datetime import date, timedelta, timezone, datetime
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -503,8 +503,20 @@ async def warm_trend_cache():
         _trend_cache["전체"] = hit
     else:
         hit = None   # 없거나 모자라면 서버가 켜지자마자 새로 만든다 (첫 사용자는 진행 중인 결과를 기다린다)
+    from app.services.live_price import live_fetch_on
+    if hit and not live_fetch_on():
+        return
     if not hit or datetime.now().timestamp() - hit[0] >= _TREND_TTL or not _trend_complete("전체", hit[1]):
         _trend_refresh_background("전체", None)
+
+
+def _trend_with_price_time(result: dict, built_at: float) -> dict:
+    """새 가격을 못 받는 동안에는 저장된 순위의 가격이 언제 것인지 상품마다 붙인다 (품목마다 순위를 만든 날이 다르다)."""
+    from app.services.live_price import live_fetch_on
+    if live_fetch_on() or not result.get("items"):
+        return result
+    at = datetime.fromtimestamp(built_at, timezone(timedelta(hours=9))).isoformat(timespec="minutes")
+    return {**result, "items": [{**it, "priceAt": it.get("priceAt") or at} for it in result["items"]]}
 
 
 @router.get("/api/trend")
@@ -519,9 +531,11 @@ async def get_trend(category: str = Query(None)):
     if hit and not _trend_complete(key, hit[1]):
         hit = None   # 모자란 결과(예: 2개)는 사용자에게 보여주지 않는다 → 아래에서 제대로 만든 결과를 기다린다
     if hit:
-        if datetime.now().timestamp() - hit[0] >= _TREND_TTL:
+        from app.services.live_price import live_fetch_on
+        # 새 가격을 못 받는 동안에는 새로 만들어도 저장하지 않으므로 만들지 않는다 (검색량 조회 · AI 호출만 낭비된다)
+        if live_fetch_on() and datetime.now().timestamp() - hit[0] >= _TREND_TTL:
             _trend_refresh_background(key, cat)   # 오래됐으면 일단 보여주고 뒤에서 새로 만든다
-        return hit[1]
+        return _trend_with_price_time(hit[1], hit[0])
     # 저장된 결과가 전혀 없을 때만 기다려서 만든다
     result = await _trend_refresh(key, cat)
     return result or {"items": []}
