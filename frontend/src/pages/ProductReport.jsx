@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { HeroSpecs, VariantPicker, SpecSections } from '../components/report/ProductSpecs'
+import { HeroSpecs, MonthlyCost, VariantPicker, SpecSections } from '../components/report/ProductSpecs'
 import SimilarProducts from '../components/report/SimilarProducts'
 import { useProductSpecs, kindLabel } from '../utils/productSpecs'
 import Navbar from '../components/common/Navbar'
@@ -538,6 +538,7 @@ function ProductReport() {
                 )}
               </div>
             </div>
+            <MonthlyCost product={product} category={category} />
             <VariantPicker spec={spec} product={product} category={category} />
           </div>
         </div>

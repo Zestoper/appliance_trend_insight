@@ -75,7 +75,6 @@ export default function Login() {
             login(data.token, {
                 user_type: data.user_type,
                 nickname: data.nickname || '',
-                company_name: data.company_name || '',
                 email,
                 role: data.role || 'user',
                 status: data.status || 'active',

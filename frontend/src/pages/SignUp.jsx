@@ -188,7 +188,7 @@ export default function Signup() {
       const res  = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const data = await res.json()
       if (!res.ok) { setError(data.detail || '가입 실패'); setLoading(false); return }
-      login(data.token, { user_type: data.user_type, nickname: data.nickname || '', company_name: data.company_name || '', email })
+      login(data.token, { user_type: data.user_type, nickname: data.nickname || '', email })
       navigate('/')
     } catch { setError('서버에 연결할 수 없습니다') }
     finally  { setLoading(false) }

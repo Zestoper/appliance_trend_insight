@@ -1,4 +1,4 @@
-# 가전무쌍 — 가전제품 시장 분석 서비스
+# 가전무쌍 — 가전 구매 타이밍 · 비교 서비스
 가전을 사려는 사람이 **무엇을 언제 살지** 정하도록 제품 상세 · 비교 · 구매 타이밍 · 추천 · 가격 알림을 제공합니다.
 
 ## 화면 미리보기
@@ -41,7 +41,7 @@ VITE_API_BASE=https://your-backend-name.onrender.com
 ### 소비자 기능
 | 화면 | 내용 |
 |---|---|
-| 제품 상세 | 최저가 · 세부 사양 · 비슷한 제품 · AI 장단점 요약 · 실사용 후기 · 검색 관심도 · 뉴스 |
+| 제품 상세 | 최저가 · 한 달 전기료 · 세부 사양 · 비슷한 제품 · AI 장단점 요약 · 실사용 후기 · 검색 관심도 · 뉴스 |
 | 제품 비교 | 최대 3개를 나란히 비교 · 앞의 두 제품은 AI가 후기로 장단점 비교 (로그인) |
 | 구매 타이밍 · 트렌드 · AI 추천 | 가격 흐름과 검색량으로 살 때와 제품을 고르는 데 도움 |
 | 가격 알림 | 목표가 도달 · 30일 최저가 갱신 |
@@ -50,7 +50,7 @@ VITE_API_BASE=https://your-backend-name.onrender.com
 **비슷한 제품을 고르는 기준** — 같은 품목에서 가격이 절반~2배 안이고 크기(L · kg · 인치 · 평) 차이가 30% 이내인 상품만 보여줍니다. 조건에 맞는 제품이 적으면 다른 제품으로 채우지 않습니다.
 
 ### 사업자(B2B) 화면을 닫은 이유
-처음에는 사업자용 시장 분석 서비스로 시작했습니다. 하지만 사업자에게 필요한 판매량 · 도매가 데이터를 구할 수 없었고 가진 데이터(가격 · 검색량 · 후기)는 가전을 사려는 사람에게 더 쓸모 있었습니다. 그래서 비슷한 제품과 비교 기능을 제품 상세로 옮기고 사업자 화면을 닫았습니다. (서버의 사업자용 API는 정리 중)
+처음에는 사업자용 시장 분석 서비스로 시작했습니다. 하지만 사업자에게 필요한 판매량 · 도매가 데이터를 구할 수 없었고 가진 데이터(가격 · 검색량 · 후기)는 가전을 사려는 사람에게 더 쓸모 있었습니다. 그래서 비슷한 제품과 비교 기능을 제품 상세로 옮기고 사업자 화면을 닫았습니다.
 
 ### 예측과 매입 판단을 화면에서 뺀 이유
 처음에는 AI 매입 판단과 22주 수요 예측을 보여줬습니다. 하지만 틀린 예측이 매입 판단을 그르칠 수 있어 **실제로 수집한 데이터만 보여주는 것**을 원칙으로 바꿨습니다.
@@ -60,7 +60,7 @@ VITE_API_BASE=https://your-backend-name.onrender.com
 - 품목마다 과거 4개 시점에서 8주를 가리고 맞혀본 오차(MAPE)가 가장 작은 모델을 매일 새벽 고릅니다
   (예: 에어컨 · 제습기는 계절 반영형 · 세탁기 · TV는 최근값 유지)
 - Holt-Winters는 순수 파이썬으로 구현 — 처음엔 Prophet을 썼으나 Render 무료 인스턴스(512MB)에서 메모리 초과로 서버가 재시작되어 교체
-- 날씨를 1주 앞 예측에 넣으면 오차가 줄어드는지 비교하는 관리자 백테스트(`/api/b2b/backtest-weather`)도 있습니다
+- 날씨를 1주 앞 예측에 넣으면 오차가 줄어드는지 비교하는 관리자 백테스트(`/api/admin/backtest-weather`)도 있습니다
 
 ### 소셜 로그인
 - 카카오 · 구글 계정으로 바로 가입 · 로그인 (`/api/auth/{kakao|google}/login`)
@@ -98,12 +98,14 @@ VITE_API_BASE=https://your-backend-name.onrender.com
 ├── backend/
 │   ├── app/
 │   │   ├── routers/
-│   │   │   ├── b2b_search_analysis.py  # 품목 판별 · 사업자용 분석(정리 예정) · 모델 자동 선택 · 관리자 백테스트
-│   │   │   ├── b2b_price.py / b2b_product.py  # 가격 모니터링 · 리포트 내보내기
 │   │   │   ├── analysis.py / insights.py / naver.py  # 제품 분석 · 트렌드 · 상품 검색
-│   │   │   ├── admin.py / auth.py / user.py / payments.py
+│   │   │   ├── product_info.py          # 세부 사양 · 비슷한 제품 · 한 달 전기료
+│   │   │   ├── admin.py                 # 예측 백테스트 (관리자용)
+│   │   │   ├── auth.py / oauth.py / user.py / home.py
 │   │   ├── services/
-│   │   │   ├── forecast_models.py   # 예측 후보 모델 · 백테스트 · 날씨 백테스트
+│   │   │   ├── llm.py               # Groq → Cerebras 폴백 호출
+│   │   │   ├── product_match.py / product_price.py / similar_products.py  # 품목 판별 · 가격 계산 · 비슷한 제품
+│   │   │   ├── forecast_models.py / forecast_backtest.py  # 예측 후보 모델 · 품목별 백테스트
 │   │   │   ├── public_data.py       # 공공데이터 수집 + 하루 1회 갱신
 │   │   │   ├── public_insights.py   # 날씨 상관 · 안전사고 TOP 3 · 월 전기료 계산
 │   │   │   ├── price_service.py     # 매일 가격 수집 (메모리 300MB 넘으면 중단)
@@ -115,7 +117,7 @@ VITE_API_BASE=https://your-backend-name.onrender.com
 │       └── seed_rag_local.py        # RAG 문서 로컬 시딩
 └── frontend/src/pages/
     ├── Home.jsx / ProductList.jsx / Compare.jsx / Recommend.jsx / Timing.jsx / Trend.jsx / ProductReport.jsx / Chat.jsx
-    └── Admin.jsx / MyPage.jsx / Login.jsx …
+    └── MyPage.jsx / Alerts.jsx / Login.jsx …
 ```
 
 ---
@@ -245,7 +247,7 @@ python -m pytest tests -q
 
 `backend/app/services/public_insights.py`
 
-> 지금 화면에 보이는 것은 **한 달 전기료**와 효율 등급입니다. 날씨 · 안전사고 분석은 서버에서 계산하지만 화면에서는 뺐습니다.
+> 지금 화면에 보이는 것은 제품 상세의 **한 달 전기료**입니다. 날씨 · 안전사고 분석은 서버에서 계산하지만 화면에서는 뺐습니다.
 
 ### 1. 날씨 · 미세먼지와 검색량
 - 일별 날씨를 검색량 주(週)에 맞춰 주 평균으로 묶고 최근 104주의 상관계수와 회귀 기울기를 계산합니다

@@ -4,7 +4,7 @@ import s from '../styles/Legal.module.css'
 import { LEGAL } from '../legal/legalInfo'
 
 // 개인정보처리방침 — 웹과 안드로이드 앱이 같은 주소(/privacy)를 쓴다 (스토어 등록용 URL)
-// 실제로 저장하는 항목은 backend 코드(users · user_b2c_profiles · user_b2b_profiles · price_alert ·
+// 실제로 저장하는 항목은 backend 코드(users · user_b2c_profiles · price_alert ·
 // user_social_accounts · password_resets 테이블) 기준으로 적었다. 저장 항목이 바뀌면 여기도 고친다.
 export default function Privacy() {
   const { service, operator, privacyOfficer, privacyManager, contactEmail, effectiveDate } = LEGAL
@@ -31,11 +31,6 @@ export default function Privacy() {
               <td>이메일 회원가입 (필수)</td>
               <td>이메일 · 비밀번호(암호화 저장) · 닉네임</td>
               <td>회원 식별 · 로그인 · 비밀번호 재설정</td>
-            </tr>
-            <tr>
-              <td>기업(B2B) 회원가입 (필수)</td>
-              <td>이메일 · 비밀번호(암호화 저장) · 회사명 · 업종 · 담당자 연락처</td>
-              <td>기업 회원 확인 · 승인 · 서비스 안내</td>
             </tr>
             <tr>
               <td>카카오 · 구글 로그인</td>

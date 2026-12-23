@@ -14,7 +14,6 @@ import Compare from './pages/Compare'
 import Timing from './pages/Timing'
 import Recommend from './pages/Recommend'
 import Trend from './pages/Trend'
-import Admin from './pages/Admin'
 import MyPage from './pages/MyPage'
 import Alerts from './pages/Alerts'
 import Chat from './pages/Chat'
@@ -43,11 +42,10 @@ export default function App() {
             <Route path="/timing"            element={<Timing />} />
             <Route path="/recommend"         element={<Recommend />} />
             <Route path="/trend"             element={<Trend />} />
-            <Route path="/admin"             element={<Admin />} />
             <Route path="/mypage"            element={<MyPage />} />
             <Route path="/alerts"            element={<Alerts />} />
-            {/* 사업자 화면은 닫았다. 예전 주소로 들어오면 메인으로 보낸다 */}
-            {['/b2b/*', '/signup/pending'].map(path => (
+            {/* 없앤 화면 — 예전 주소로 들어오면 메인으로 보낸다 */}
+            {['/b2b/*', '/signup/pending', '/admin'].map(path => (
               <Route key={path} path={path} element={<Navigate to="/" replace />} />
             ))}
             <Route path="/chat"              element={<Chat />} />

@@ -1,6 +1,8 @@
 // 단일 제품 화면의 분류 · 세부 정보 · 색상/용량 · 핵심 포인트 (2026-12)
 // 값은 /api/product/specs(에누리 상품 정보)에서 온 것만 쓴다 — 없는 칸은 그리지 않는다.
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_BASE } from '../../config'
 import styles from '../../styles/ProductSpecs.module.css'
 import { kindLabel, releaseLabel, swatchColor } from '../../utils/productSpecs'
 
@@ -33,6 +35,29 @@ export function HeroSpecs({ spec, release }) {
         </div>
       )}
     </div>
+  )
+}
+
+// 가격 아래: 한 달 전기료 (에너지공단 자료에 같은 모델이 있을 때만)
+export function MonthlyCost({ product, category }) {
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    if (!product?.title) return
+    let alive = true
+    const params = new URLSearchParams({ title: product.title })
+    if (category && category !== '제품') params.set('category', category)
+    fetch(`${API_BASE}/api/product/energy?${params}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (alive) setData(d) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [product, category])
+  if (!data?.monthly_cost) return null
+  return (
+    <p className={styles.monthly}>
+      한 달 전기료 약 <b>{data.monthly_cost.toLocaleString()}원</b>
+      <span>{[data.basis, '에너지공단 자료 기준 · 기본요금과 세금 제외'].filter(Boolean).join(' · ')}</span>
+    </p>
   )
 }
 
