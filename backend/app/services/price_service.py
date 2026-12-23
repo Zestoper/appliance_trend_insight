@@ -447,63 +447,7 @@ async def _collect_daily_prices():
 
     print(f"[snapshot] {today_str} {slot:02d}h 완료")
 
-    # ── 가격 하락 알림 이메일 발송 ───────────────────────────────────────────
-    await _send_price_drop_emails(today_str)
     return completed
-
-
-async def _send_price_drop_emails(today_str: str):
-    """price_history에서 7일 대비 -5% 이하 카테고리 탐지 → B2B 유저 전체 발송 (하루 1회)."""
-    try:
-        from app.database import fetchall
-        from app.services.email_service import send_price_drop_alert
-        import json as _j
-
-        # 카테고리별 오늘 + 7일 전 비교
-        _B2B_CATS = ["에어컨", "냉장고", "세탁기", "건조기", "TV",
-                     "공기청정기", "로봇청소기", "식기세척기", "전기밥솥", "전자레인지"]
-        dropped: list[dict] = []
-        for cat in _B2B_CATS:
-            rows = await fetchall(
-                "SELECT avg_price FROM price_history WHERE category = %s "
-                "ORDER BY snapshot_date DESC LIMIT 8",
-                (cat,),
-            )
-            if len(rows) < 5:
-                continue
-            latest_avg = rows[0]["avg_price"]
-            week_avg   = rows[min(6, len(rows) - 1)]["avg_price"]
-            if week_avg <= 0:
-                continue
-            chg = round((latest_avg - week_avg) / week_avg * 100, 1)
-            if chg <= -5:
-                dropped.append({"category": cat, "avg_price": latest_avg, "week_change_pct": chg})
-
-        if not dropped:
-            print("[email] 가격이 크게 내린 품목 없음 → 알림 생략")
-            return
-
-        # B2B 활성 유저 조회
-        users = await fetchall(
-            """SELECT u.email, p.company_name
-               FROM users u
-               LEFT JOIN user_b2b_profiles p ON p.user_id = u.user_id
-               WHERE u.user_type = 'b2b' AND u.status = 'active'""",
-        )
-        if not users:
-            return
-
-        print(f"[email] 가격 하락 품목 {[c['category'] for c in dropped]} → {len(users)}명 발송")
-        import asyncio as _asyncio
-        for u in users:
-            await _asyncio.to_thread(
-                send_price_drop_alert,
-                u["email"],
-                u.get("company_name") or "",
-                dropped,
-            )
-    except Exception as e:
-        print(f"[email] 가격 하락 알림 처리 실패: {e}")
 
 
 # 백그라운드 수집이 이 이상 메모리를 쓰고 있으면 멈춘다 (Render 무료 512MB — 사용자 요청 몫을 남겨둔다)
