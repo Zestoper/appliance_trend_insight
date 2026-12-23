@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { HeroSpecs, VariantPicker, SpecSections } from '../components/report/ProductSpecs'
+import SimilarProducts from '../components/report/SimilarProducts'
 import { useProductSpecs, kindLabel } from '../utils/productSpecs'
 import Navbar from '../components/common/Navbar'
 import styles from '../styles/ProductReport.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
-import { ArrowLeft, ArrowRight, Bell, Check, CircleCheck, CirclePause, CircleX, Heart, Inbox, Info, Lock, MoveRight, Play, Share2, Star, TrendingDown, TrendingUp, TriangleAlert, User, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bell, Check, CircleCheck, CircleX, Heart, Inbox, Lock, MoveRight, Play, Share2, Star, TrendingDown, TrendingUp, TriangleAlert, User, X } from 'lucide-react'
 
 function fmtDate(str) {
   try {
@@ -310,161 +311,6 @@ function AiAnalysis({ data, loading }) {
   )
 }
 
-// ── 제품별 가격 인텔리전스 ────────────────────────────────
-function fmtP(p) {
-  if (!p && p !== 0) return '-'
-  if (p >= 10000) return `${Math.round(p / 10000).toLocaleString()}만원`
-  return `${p.toLocaleString()}원`
-}
-
-function MiniPriceChart({ history }) {
-  if (!history || history.length < 2) return null
-  const W = 300, H = 48, padX = 4, padY = 4
-  const vals = history.map(h => h.min_price)
-  const minV = Math.min(...vals), maxV = Math.max(...vals, minV + 1)
-  const pts = vals.map((v, i) => ({
-    x: padX + (i / (vals.length - 1)) * (W - padX * 2),
-    y: padY + (H - padY * 2) * (1 - (v - minV) / (maxV - minV)),
-  }))
-  const line = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
-  const area = `${padX},${H - padY} ${line} ${W - padX},${H - padY}`
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: '100%', height: 48 }}>
-      <defs>
-        <linearGradient id="ppGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--verdict-best)" stopOpacity="0.25" />
-          <stop offset="100%" stopColor="var(--verdict-best)" stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      <polygon points={area} fill="url(#ppGrad)" />
-      <polyline points={line} fill="none" stroke="var(--verdict-best)" strokeWidth="1.5"
-        strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  )
-}
-
-function ProductPriceIntel({ title, token, refPrice }) {
-  const [data, setData]       = useState(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    if (!title || !token) { setLoading(false); return }
-    fetch(`${API_BASE}/api/b2b/product-price?title=${encodeURIComponent(title)}${refPrice ? `&ref_price=${refPrice}` : ''}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(r => r.json())
-      .then(d => { setData(d); setLoading(false) })
-      .catch(() => setLoading(false))
-  }, [title, token])
-
-  if (loading) return (
-    <div className={`${styles.section} ${styles.sectionPt}`}>
-      <div className={styles.ptLoadingRow}>
-        <div className={styles.ptSpinner} />
-        <span>멀티몰 가격 수집 중...</span>
-      </div>
-    </div>
-  )
-
-  if (!data?.available) return null
-
-  const {
-    model_number, min_price, avg_price, hist_avg_price, hist_min_price,
-    cheapest_mall, cheapest_link, malls, price_history,
-    signal, signal_type, reason, snapshot_date,
-  } = data
-
-  const signalCls =
-    signal_type === 'buy'  ? styles.ptBuy  :
-    signal_type === 'wait' ? styles.ptWait :
-    styles.ptNeutral
-
-  const SignalIcon =
-    signal_type === 'buy'  ? CircleCheck :
-    signal_type === 'wait' ? CirclePause : Info
-
-  return (
-    <div className={`${styles.section} ${styles.sectionPt}`}>
-      <div className={styles.ptHeader}>
-        <div>
-          <h2 className={styles.sectionTitle}>가격 인텔리전스</h2>
-          {model_number && (
-            <span className={styles.ptModel}>모델번호 자동감지: {model_number}</span>
-          )}
-        </div>
-        <span className={`${styles.ptSignal} ${signalCls}`}>{signal}</span>
-      </div>
-
-      {/* 핵심 지표 3개 */}
-      <div className={styles.ptStats}>
-        <div className={styles.ptStat}>
-          <span className={styles.ptStatLabel}>현재 최저가</span>
-          <span className={`${styles.ptStatValue} ${styles.ptStatGreen}`}>{fmtP(min_price)}</span>
-          <span className={styles.ptStatSub}>{cheapest_mall}</span>
-        </div>
-        <div className={styles.ptStatDiv} />
-        <div className={styles.ptStat}>
-          <span className={styles.ptStatLabel}>누적 평균가</span>
-          <span className={styles.ptStatValue}>{fmtP(hist_avg_price)}</span>
-          <span className={styles.ptStatSub}>전체 기간 평균</span>
-        </div>
-        <div className={styles.ptStatDiv} />
-        <div className={styles.ptStat}>
-          <span className={styles.ptStatLabel}>누적 최저가</span>
-          <span className={styles.ptStatValue}>{fmtP(hist_min_price)}</span>
-          <span className={styles.ptStatSub}>역대 최저</span>
-        </div>
-      </div>
-
-      {/* 멀티몰 가격 비교 */}
-      <div className={styles.ptMallSection}>
-        <p className={styles.ptMallTitle}>쇼핑몰별 현재가</p>
-        <div className={styles.ptMallList}>
-          {malls.map((m, i) => {
-            const isMin = m.price === min_price
-            return (
-              <div key={i} className={`${styles.ptMallRow} ${isMin ? styles.ptMallRowBest : ''}`}>
-                <span className={styles.ptMallName}>{m.mall}</span>
-                <span className={`${styles.ptMallPrice} ${isMin ? styles.ptStatGreen : ''}`}>
-                  {fmtP(m.price)}
-                </span>
-                {isMin && <span className={styles.ptBestTag}>최저</span>}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* 가격 추이 미니 차트 */}
-      {price_history.length >= 2 && (
-        <div className={styles.ptChartSection}>
-          <p className={styles.ptMallTitle}>최저가 추이 ({price_history.length}일)</p>
-          <MiniPriceChart history={price_history} />
-          <div className={styles.ptChartLabels}>
-            <span>{price_history[0]?.date?.slice(5)}</span>
-            <span>{price_history[price_history.length - 1]?.date?.slice(5)}</span>
-          </div>
-        </div>
-      )}
-
-      {/* 구매 신호 */}
-      <div className={styles.ptReason}>
-        <span><SignalIcon size="1em" /></span>
-        <p>{reason}</p>
-      </div>
-
-      {cheapest_link && (
-        <a href={cheapest_link} target="_blank" rel="noopener noreferrer"
-          className={styles.ptBuyLink}>
-          {cheapest_mall}에서 {fmtP(min_price)}에 구매하기 <ArrowRight size="1em" />
-        </a>
-      )}
-
-      <p className={styles.ptNote}>{snapshot_date} 기준 · 네이버 쇼핑 실시간 데이터</p>
-    </div>
-  )
-}
-
 // ── 로그인 게이트 ─────────────────────────────────────────
 function AiLoginGate({ onLogin }) {
   return (
@@ -488,7 +334,7 @@ function AiLoginGate({ onLogin }) {
 function ProductReport() {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const { isLoggedIn, token, user } = useAuth()
+  const { isLoggedIn, token } = useAuth()
   // ProductList에서 navigate(`/report/${id}`, { state: { product, category } })로 전달한 데이터
   const product  = state?.product
   const category = state?.category ?? '제품'
@@ -698,10 +544,7 @@ function ProductReport() {
 
         <SpecSections spec={spec} release={product.release} />
 
-        {/* 제품별 가격 인텔리전스 — B2B 유저 전용 */}
-        {user?.user_type === 'b2b' && user?.status === 'active' && (
-          <ProductPriceIntel title={product.title} token={token} refPrice={product.price} />
-        )}
+        <SimilarProducts product={product} category={category} price={product.price} />
 
         {/* 수집 중 로딩 표시 — 완료되면 사라지고 데이터 섹션이 나타남 */}
         {reportLoading && (

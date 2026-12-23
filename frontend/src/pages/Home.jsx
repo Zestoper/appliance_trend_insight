@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { API_BASE } from '../config'
 import { useAuth } from '../context/AuthContext'
 import Navbar from '../components/common/Navbar'
-import { isActiveBusiness } from '../utils/role'
 import {
   AiBanner, AlertCard, AnalysisSteps, CategoryRow, DealCards, HomeFooter, HomeHero, RisingBox,
 } from '../components/home/HomeSections'
@@ -37,7 +36,6 @@ export default function Home() {
   const summary = current ? mine.summary : null
 
   const popular = (rising?.pop?.['전체'] || []).map(r => r.name)
-  const business = isActiveBusiness(user)
 
   return (
     <>
@@ -53,7 +51,6 @@ export default function Home() {
             <RisingBox rising={rising} />
             <AlertCard
               isLoggedIn={isLoggedIn}
-              business={business}
               name={summary?.display_name || user?.nickname || user?.company_name}
               alerts={myAlerts}
               summary={summary}

@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import styles from '../styles/Login.module.css'
 import s from '../styles/Signup.module.css'
 import { API_BASE } from '../config'
-import { ArrowLeft, ArrowRight, Building2, Check, LockKeyhole, User } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 
 const STEPS = [
   { label: '이메일' },
@@ -73,25 +73,12 @@ function useCountdown(initial) {
   return { display: `${mm}:${ss}`, active: sec > 0, start }
 }
 
-// 사업자 업종 목록 — 안드로이드 앱 회원가입과 같은 목록을 쓴다 (바꾸면 앱도 같이)
-export const BUSINESS_TYPES = [
-  '가전 유통 · 판매점',
-  '온라인 쇼핑몰',
-  '가전 제조 · 브랜드',
-  '렌탈 · 구독',
-  '설치 · 수리 · A/S',
-  '중고 · 리퍼',
-  '시장 조사 · 컨설팅',
-  '기타',
-]
-
 export default function Signup() {
   const [step, setStep] = useState(0)
   // [필수] 약관 동의 — 둘 다 체크해야 가입 완료 버튼이 켜진다
   const [agreeTerms, setAgreeTerms] = useState(false)
   const [agreePrivacy, setAgreePrivacy] = useState(false)
   const agreeAll = agreeTerms && agreePrivacy
-  const [userType, setUserType] = useState('b2c')
   const [showPw, setShowPw] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -135,13 +122,6 @@ export default function Signup() {
   const [confirmPw, setConfirmPw] = useState('')
   const [showConfirmPw, setShowConfirmPw] = useState(false)
   const [nickname, setNickname] = useState('')
-  const [companyName, setCompanyName] = useState('')
-  // 업종: 목록에서 고르고 '기타'면 직접 입력 (앱 회원가입과 같은 목록)
-  const [bizSelect, setBizSelect] = useState('')
-  const [bizEtc, setBizEtc] = useState('')
-  const businessType = bizSelect === '기타' ? bizEtc.trim() : bizSelect
-  const [contactPhone, setContactPhone] = useState('')
-
   const pwStrength = getPwStrength(password)
   const countdown = useCountdown(600)
 
@@ -155,7 +135,7 @@ export default function Signup() {
     !!email,
     code.length === 6 && countdown.active,
     password.length >= 6 && confirmPw === password,
-    (userType === 'b2c' ? !!nickname : !!companyName && !!businessType) && agreeAll,
+    !!nickname && agreeAll,
   ][step]
 
   // Step 0 → 인증코드 발송
@@ -202,25 +182,12 @@ export default function Signup() {
   async function handleSubmit() {
     setLoading(true)
     setError('')
-    const url  = `${API_BASE}/api/auth/signup/${userType}`
-    const body = userType === 'b2c'
-      ? { email, password, nickname, agree_terms: agreeAll }
-      : { email, password, company_name: companyName, business_type: businessType, contact_phone: contactPhone, agree_terms: agreeAll }
+    const url  = `${API_BASE}/api/auth/signup/b2c`
+    const body = { email, password, nickname, agree_terms: agreeAll }
     try {
       const res  = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const data = await res.json()
       if (!res.ok) { setError(data.detail || '가입 실패'); setLoading(false); return }
-      if (data.status === 'pending') {
-        // 승인 전에도 로그인 상태로 개인 기능은 쓸 수 있다 (B2B 기능은 승인 후)
-        if (data.token) {
-          login(data.token, {
-            user_type: 'b2b', company_name: data.company_name || '', email,
-            status: 'pending', tier: data.tier || 'free', tier_expires_at: null,
-          })
-        }
-        navigate('/signup/pending', { state: { company_name: data.company_name, email } })
-        return
-      }
       login(data.token, { user_type: data.user_type, nickname: data.nickname || '', company_name: data.company_name || '', email })
       navigate('/')
     } catch { setError('서버에 연결할 수 없습니다') }
@@ -404,64 +371,12 @@ export default function Signup() {
 
           {step === 3 && (
             <>
-              <p className={styles.sub} style={{ marginBottom: 8 }}>유형과 프로필을 설정하세요</p>
-              <div className={s.typeToggle}>
-                <button type="button"
-                  className={`${s.typeBtn} ${userType === 'b2c' ? s.typeBtnActive : ''}`}
-                  onClick={() => setUserType('b2c')}>
-                  <span className={s.typeIcon}><User size="1em" /></span>
-                  <span className={s.typeLabel}>일반 소비자</span>
-                  <span className={s.typeDesc}>제품 구매·비교</span>
-                </button>
-                <button type="button"
-                  className={`${s.typeBtn} ${userType === 'b2b' ? s.typeBtnActive : ''}`}
-                  onClick={() => setUserType('b2b')}>
-                  <span className={s.typeIcon}><Building2 size="1em" /></span>
-                  <span className={s.typeLabel}>사업자</span>
-                  <span className={s.typeDesc}>시장 트렌드 분석</span>
-                </button>
+              <p className={styles.sub} style={{ marginBottom: 8 }}>사용할 닉네임을 정해 주세요</p>
+              <div className={styles.field}>
+                <input id="nickname" type="text" className={styles.input} placeholder=" "
+                  value={nickname} onChange={e => setNickname(e.target.value)} />
+                <label htmlFor="nickname" className={styles.floatLabel}>닉네임</label>
               </div>
-
-              {userType === 'b2c' && (
-                <div className={styles.field}>
-                  <input id="nickname" type="text" className={styles.input} placeholder=" "
-                    value={nickname} onChange={e => setNickname(e.target.value)} />
-                  <label htmlFor="nickname" className={styles.floatLabel}>닉네임</label>
-                </div>
-              )}
-              {userType === 'b2b' && (
-                <>
-                  <div className={s.b2bNotice}>
-                   <LockKeyhole size="1em" /> 사업자 계정은 <strong>관리자 승인 후</strong> 이용 가능합니다.<br />
-                    가입 후 1~2일 내 검토 결과를 이메일로 안내해드려요.
-                  </div>
-                  <div className={styles.field}>
-                    <input id="company" type="text" className={styles.input} placeholder=" "
-                      value={companyName} onChange={e => setCompanyName(e.target.value)} />
-                    <label htmlFor="company" className={styles.floatLabel}>회사명</label>
-                  </div>
-                  <div style={{ marginBottom: 14 }}>
-                    <label htmlFor="bizType" style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)', margin: '0 0 6px 4px' }}>업종</label>
-                    <select id="bizType" className={styles.input} value={bizSelect}
-                      onChange={e => setBizSelect(e.target.value)} style={{ cursor: 'pointer' }}>
-                      <option value="" disabled>업종을 선택하세요</option>
-                      {BUSINESS_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                  </div>
-                  {bizSelect === '기타' && (
-                    <div className={styles.field}>
-                      <input id="bizEtc" type="text" className={styles.input} placeholder=" " maxLength={50}
-                        value={bizEtc} onChange={e => setBizEtc(e.target.value)} />
-                      <label htmlFor="bizEtc" className={styles.floatLabel}>업종 직접 입력</label>
-                    </div>
-                  )}
-                  <div className={styles.field}>
-                    <input id="phone" type="text" className={styles.input} placeholder=" "
-                      value={contactPhone} onChange={e => setContactPhone(e.target.value)} />
-                    <label htmlFor="phone" className={styles.floatLabel}>담당자 연락처 (선택)</label>
-                  </div>
-                </>
-              )}
 
               {/* 약관 동의 */}
               <div className={s.agreeBox}>

@@ -88,28 +88,6 @@
   color: var(--text-muted);
   margin: 0 0 8px;
 }
-
-.typeBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 999px;
-  padding: 3px 10px;
-}
-
-.typeBadgeB2C {
-  color: var(--verdict-best);
-  background: color-mix(in srgb, var(--verdict-best) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--verdict-best) 25%, transparent);
-}
-
-.typeBadgeB2B {
-  color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
-}
 .section {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
   border: 1px solid var(--line);

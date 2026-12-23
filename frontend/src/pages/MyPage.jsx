@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Navbar from '../components/common/Navbar'
 import s from '../styles/MyPage.module.css'
-import { API_BASE, TIER_LABEL } from '../config'
-import { ArrowLeft, ArrowRight, Building2, Lock, User } from 'lucide-react'
+import { API_BASE } from '../config'
+import { ArrowLeft, ArrowRight, Lock, User } from 'lucide-react'
 
 const API = API_BASE
 
@@ -120,16 +120,13 @@ export default function MyPage() {
 
           {/* 프로필 카드 */}
           <div className={s.profileCard}>
-            <div className={s.avatar}>{isB2B ? <Building2 size="1em" /> : <User size="1em" />}</div>
+            <div className={s.avatar}><User size="1em" /></div>
             <div className={s.profileInfo}>
               <p className={s.profileName}>
                 {displayName}
                 {isAdmin && <span className={s.adminBadge}>관리자</span>}
               </p>
               <p className={s.profileEmail}>{user?.email}</p>
-              <span className={isB2B ? `${s.typeBadge} ${s.typeBadgeB2B}` : `${s.typeBadge} ${s.typeBadgeB2C}`}>
-                {isB2B ? '사업자' : '개인'}
-              </span>
             </div>
           </div>
 
@@ -148,11 +145,6 @@ export default function MyPage() {
               <div className={s.infoRow}>
                 <span className={s.infoKey}>이메일</span>
                 <span className={s.infoVal}>{profile?.email || user?.email}</span>
-              </div>
-
-              <div className={s.infoRow}>
-                <span className={s.infoKey}>계정 유형</span>
-                <span className={s.infoVal}>{isB2B ? '사업자 (B2B)' : '개인 (B2C)'}</span>
               </div>
 
               {isB2B ? (
@@ -181,23 +173,6 @@ export default function MyPage() {
                 <span className={s.infoKey}>가입일</span>
                 <span className={s.infoVal}>{fmtDate(profile?.created_at)}</span>
               </div>
-            </div>
-          )}
-
-          {/* 이용 등급 (B2B 전용 · 관리자가 부여) */}
-          {isB2B && (user?.status === 'active' || isAdmin) && (
-            <div className={s.section}>
-              <p className={s.sectionTitle}>이용 등급</p>
-              <div className={s.infoRow}>
-                <span className={s.infoKey}>현재 등급</span>
-                <span className={s.infoVal}>
-                  {TIER_LABEL[profile?.tier ?? user?.tier ?? 'free']}
-                  {profile?.tier_expires_at && (profile?.tier ?? user?.tier) !== 'free' && (
-                    <> · {fmtDate(profile.tier_expires_at)}까지</>
-                  )}
-                </span>
-              </div>
-              <p className={s.infoKey} style={{ marginTop: 8 }}>등급은 관리자 승인으로 부여돼요</p>
             </div>
           )}
 
