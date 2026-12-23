@@ -66,17 +66,6 @@
   .page      { height: auto; min-height: 100dvh; overflow-y: visible; }
   .container { padding: 80px 16px 48px; }
 }
-@media (max-width: 560px) {
-  /* 휴대폰: 한 줄에 2개씩 작게 (예전엔 1개씩이라 사진만 화면을 다 채웠다) */
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .card { padding: 12px; border-radius: 14px; }
-  .productImg, .imgFallback, .imgSkeleton { height: 120px; }
-  .name { font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .mallName { display: none; }
-  .price { font-size: 15px; }
-  .analyzeBtn { display: none; }
-  .cardSkeleton { height: 240px; }
-}
 .cardSkeleton {
   height: 320px;
   border-radius: 16px;
@@ -227,6 +216,8 @@
   color: var(--text);
 }
 
+.priceKind { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+
 .analyzeBtn {
   font-size: 12px;
   font-weight: 600;
@@ -316,7 +307,7 @@
 /* 종류 · 용량 거르기 (2026-12 · 에누리 사양 기준) */
 .specFilters {
   display: flex; flex-direction: column; gap: 10px;
-  padding: 14px 16px;
+  margin-bottom: 14px; padding: 14px 16px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -342,4 +333,17 @@
   .specChips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .specChips::-webkit-scrollbar { display: none; }
   .specChip { flex: none; }
+}
+
+/* 카드 · 사진 기본 규칙보다 뒤에 둬야 적용된다 (앞에 있어서 여백 · 글씨 크기가 안 먹던 문제) */
+@media (max-width: 560px) {
+  /* 휴대폰: 한 줄에 2개씩 작게 (예전엔 1개씩이라 사진만 화면을 다 채웠다) */
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card { padding: 12px; border-radius: 14px; }
+  .productImg, .imgFallback, .imgSkeleton { height: 120px; }
+  .name { padding-right: 0; font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .mallName { display: none; }
+  .price { font-size: 15px; }
+  .analyzeBtn { display: none; }
+  .cardSkeleton { height: 240px; }
 }

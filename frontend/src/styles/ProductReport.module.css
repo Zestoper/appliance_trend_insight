@@ -1230,7 +1230,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: rgba(28, 25, 23, 0.7);
+  background: color-mix(in srgb, var(--card) 80%, transparent);
   padding: 24px;
   text-align: center;
 }
@@ -1279,6 +1279,11 @@
   .postGrid    { grid-template-columns: 1fr; }
   .hero        { flex-direction: column; gap: 20px; }
   .heroImgWrap { width: 100%; height: 200px; border-radius: 16px; }
+  .heroInfo    { width: 100%; }
   .prosCons    { grid-template-columns: 1fr; }
   .reviewGrid  { grid-template-columns: 1fr; }
 }
+
+/* 조달청 제품: 같은 모델의 판매처 가격 */
+.shopPrice { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
+.shopPrice b { color: var(--ink); }

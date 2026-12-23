@@ -39,6 +39,7 @@ from app.routers.user import router as user_router
 from app.routers.home import router as home_router
 from app.routers.analysis import router as analysis_router
 from app.routers.product_info import router as product_info_router
+from app.routers.public_products import router as public_products_router
 
 if TYPE_CHECKING:
     from app.rag_service import RAGService
@@ -178,6 +179,7 @@ app.include_router(user_router)
 app.include_router(analysis_router)
 app.include_router(home_router)
 app.include_router(product_info_router)
+app.include_router(public_products_router)
 
 
 # UptimeRobot 무료 모니터는 HEAD 로 확인한다 → GET 만 받으면 405 로 "Down" 표시됨

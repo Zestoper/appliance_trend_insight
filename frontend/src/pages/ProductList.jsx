@@ -1,13 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import PriceNotice from '../components/common/PriceNotice'
+import { SourceTabs, PublicNotice } from '../components/common/SourceTabs'
 import FilterBar from '../components/common/FilterBar'
 import TrendBlock from '../components/common/TrendBlock'
 import styles from '../styles/ProductList.module.css'
 import { API_BASE } from '../config'
 import { normalizeBrand } from '../utils/brands'
 import { kindLabel, capacityNum, baseColors, swatchColor } from '../utils/productSpecs'
+import { CONTRACT_LABEL, isContract } from '../utils/priceKind'
 import { ArrowLeft, ArrowRight, House, Package } from 'lucide-react'
 
 const PAGE_SIZE = 15
@@ -29,6 +31,16 @@ const FIXED_KINDS = {
   '세탁기': ['일반세탁기', '드럼세탁기'],
 }
 
+// 목록 주소 — 판매처 제품 / 조달청 등록 제품 (응답 모양이 같다)
+function listUrl(source, category, { searchTerm, brandWord, kind, page, display, sort }) {
+  const join = (...words) => encodeURIComponent(words.filter(Boolean).join(' '))
+  const common = `page=${page}&display=${display}&sort=${sort}&category=${encodeURIComponent(category)}`
+  if (source === 'public') return `${API_BASE}/api/public-products?q=${join(searchTerm, brandWord, kind)}&${common}`
+  // 세부 분류를 고르면 검색어에도 넣어서 그 분류 제품을 넉넉히 받아 온다 (예: "세탁기 드럼세탁기")
+  const query = kind && kind.includes(category) ? join(kind, searchTerm, brandWord) : join(category, searchTerm, brandWord, kind)
+  return `${API_BASE}/api/naver/products?query=${query}&${common}`
+}
+
 // 세부 분류: 에누리 사양의 분류 (일반세탁기 · 드럼세탁기 · 양문형냉장고 …), 없으면 카테고리 마지막 칸
 const productKind = p => p.specs?.kind || (p.categories?.length > 1 ? p.categories[p.categories.length - 1] : null)
 
@@ -46,6 +58,14 @@ export default function ProductList() {
   const { category } = useParams()
   const navigate = useNavigate()
 
+  // 어느 탭인지 주소에 남겨서 제품을 보고 돌아와도 그대로 보인다
+  const [params, setParams] = useSearchParams()
+  const source = params.get('src') === 'public' ? 'public' : 'shop'
+  const setSource = next => setParams(next === 'public' ? { src: 'public' } : {}, { replace: true })
+  const [publicInfo, setPublicInfo] = useState({ category: '', total: 0 })   // 이 품목의 조달청 등록 제품 수
+  const publicTotal = publicInfo.category === category ? publicInfo.total : 0
+  const switchedRef = useRef('')
+
   const [products, setProducts] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -58,12 +78,11 @@ export default function ProductList() {
   const pageRef = useRef(null)
   // 제조사 목록용: 관련도 상위 100개 (제조사 칸을 처음 열 때 한 번 받는다 · 서버가 30분 저장해 둔다)
   const [brandPool, setBrandPool] = useState({ key: '', items: null, loading: false })
-  const poolKey = [category, searchTerm].join('|')
+  const poolKey = [source, category, searchTerm].join('|')
   function loadBrandPool() {
     if (brandPool.key === poolKey && (brandPool.items || brandPool.loading)) return
     setBrandPool({ key: poolKey, items: null, loading: true })
-    const q = [category, searchTerm].filter(Boolean).join(' ')
-    fetch(`${API_BASE}/api/naver/products?query=${encodeURIComponent(q)}&page=1&display=${FILTER_FETCH}&sort=sim&category=${encodeURIComponent(category)}`)
+    fetch(listUrl(source, category, { searchTerm, page: 1, display: FILTER_FETCH, sort: 'sim' }))
       .then(r => (r.ok ? r.json() : { items: [] }))
       .then(d => setBrandPool(p => (p.key === poolKey ? { key: poolKey, items: d.items ?? [], loading: false } : p)))
       .catch(() => setBrandPool(p => (p.key === poolKey ? { key: poolKey, items: [], loading: false } : p)))
@@ -77,7 +96,20 @@ export default function ProductList() {
   // 김치냉장고를 고르면 용량 구간도 김치냉장고 기준으로
   const capRanges = CAPACITY_FILTERS[kind === '김치냉장고' ? '김치냉장고' : category] ?? null
   const capRange = capRanges && capIdx !== null ? capRanges[capIdx] : null
-  useEffect(() => { setKind(null); setCapIdx(null); setColor(null) }, [category])
+  useEffect(() => { setKind(null); setCapIdx(null); setColor(null) }, [category, source])
+
+  useEffect(() => {
+    let alive = true
+    fetch(`${API_BASE}/api/public-products?category=${encodeURIComponent(category)}&display=1`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (!alive || !d) return
+        setPublicInfo({ category, total: d.total ?? 0 })
+        if (!d.total && source === 'public') setSource('shop')      // 조달청 제품이 없는 품목이면 탭 없이 판매처 목록만
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [category])
   const filtering = selectedBrands.length > 0 || priceOn || !!kind || !!capRange || !!color
   // 제조사를 하나만 고르면 검색어에도 넣어서 그 제조사 상품을 넉넉히 받아 온다 (예: "냉장고 삼성")
   const brandWord = selectedBrands.length === 1 ? selectedBrands[0] : ''
@@ -85,7 +117,7 @@ export default function ProductList() {
 
   useEffect(() => {
     setPage(1)
-  }, [category, searchTerm, sort.label, filtering, brandWord, kind, capIdx, color])
+  }, [category, source, searchTerm, sort.label, filtering, brandWord, kind, capIdx, color])
 
   // 세부 분류 칩: 관련도 상위 100개에 실제로 있는 분류만 (많은 순)
   useEffect(() => { loadBrandPool() }, [poolKey])
@@ -101,24 +133,22 @@ export default function ProductList() {
     for (const c of new Set((p.specs?.colors ?? []).flatMap(baseColors))) colorCounts[c] = (colorCounts[c] || 0) + 1
   }
   const colorChips = Object.entries(colorCounts).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([c]) => c)
-  const fixedKinds = FIXED_KINDS[category] ?? []
+  // 조달청 제품은 실제로 있는 종류만 (세탁기는 드럼 · 통돌이 구분이 등록 정보에 없다)
+  const fixedKinds = (FIXED_KINDS[category] ?? []).filter(k => source === 'shop' || kindCounts[k])
   const kinds = [
     ...fixedKinds,
     ...Object.entries(kindCounts).filter(([k, n]) => n >= 2 && !fixedKinds.includes(k)).sort((a, b) => b[1] - a[1]).map(([k]) => k),
   ]
+
+  const minKinds = source === 'public' ? 1 : 2
 
   // sort.client는 클라이언트 정렬이라 API 재요청 필요없음
   useEffect(() => {
     setLoading(true)
     setError(null)
     const controller = new AbortController()
-    // 세부 분류를 고르면 검색어에도 넣어서 그 분류 제품을 넉넉히 받아 온다 (예: "세탁기 드럼세탁기")
-    const kindWord = kind || ''
-    const query = kindWord && kindWord.includes(category)
-      ? [kindWord, searchTerm, brandWord].filter(Boolean).join(' ')
-      : [category, searchTerm, brandWord, kindWord].filter(Boolean).join(' ')
     fetch(
-      `${API_BASE}/api/naver/products?query=${encodeURIComponent(query)}&page=${fetchPage}&display=${filtering ? FILTER_FETCH : PAGE_SIZE}&sort=${sort.api}&category=${encodeURIComponent(category)}`,
+      listUrl(source, category, { searchTerm, brandWord, kind, page: fetchPage, display: filtering ? FILTER_FETCH : PAGE_SIZE, sort: sort.api }),
       { signal: controller.signal }
     )
       .then(async r => {
@@ -141,7 +171,16 @@ export default function ProductList() {
         setLoading(false)
       })
     return () => controller.abort()
-  }, [category, fetchPage, searchTerm, sort.label, filtering, brandWord, kind])
+  }, [category, source, fetchPage, searchTerm, sort.label, filtering, brandWord, kind])
+
+  // 판매처 쪽에 보여 줄 게 없는 품목이면 조달청 제품 탭을 먼저 연다 (품목마다 한 번만 · 직접 돌아오면 그대로 둔다)
+  useEffect(() => {
+    if (source !== 'shop' || loading || filtering || searchTerm || !publicTotal) return
+    if ((error || total === 0) && switchedRef.current !== category) {
+      switchedRef.current = category
+      setSource('public')
+    }
+  }, [source, loading, error, total, publicTotal, category])
 
   const matched = products
     .filter(p => selectedBrands.length === 0 || selectedBrands.includes(normalizeBrand(p.brand)))
@@ -213,9 +252,11 @@ export default function ProductList() {
           </p>
         </div>
 
-        {(kinds.length >= 2 || capRanges || colorChips.length >= 2) && (
+        {publicTotal > 0 && <SourceTabs source={source} onChange={setSource} publicCount={publicTotal} />}
+
+        {(kinds.length >= minKinds || capRanges || colorChips.length >= 2) && (
           <div className={styles.specFilters}>
-            {kinds.length >= 2 && (
+            {kinds.length >= minKinds && (
               <div className={styles.specRow}>
                 <span className={styles.specLabel}>종류</span>
                 <div className={styles.specChips}>
@@ -259,6 +300,8 @@ export default function ProductList() {
         <TrendBlock category={category} />
 
         <FilterBar
+          key={source}
+          hideReviewSort={source === 'public'}
           products={products}
           brandProducts={brandPool.key === poolKey ? brandPool.items : null}
           brandLoading={brandPool.key === poolKey && brandPool.loading}
@@ -269,7 +312,7 @@ export default function ProductList() {
           onSortChange={setSort}
         />
 
-        <PriceNotice />
+        {source === 'public' ? <PublicNotice /> : <PriceNotice />}
 
         {loading ? (
           <div className={styles.grid}>
@@ -291,7 +334,8 @@ export default function ProductList() {
               >
                 <div className={styles.imgWrap}>
                   {product.image
-                    ? <img src={product.image} alt={product.title} className={styles.productImg} />
+                    ? <img src={product.image} alt={product.title} loading="lazy" className={styles.productImg}
+                        onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
                     : <div className={styles.imgFallback}><Package size="1em" /></div>
                   }
                 </div>
@@ -309,6 +353,7 @@ export default function ProductList() {
                 <div className={styles.cardFooter}>
                   <span className={styles.price}>
                     {product.price > 0 ? `${product.price.toLocaleString()}원` : '가격 미정'}
+                    {isContract(product) && <small className={styles.priceKind}>{CONTRACT_LABEL}</small>}
                   </span>
                   <span className={styles.analyzeBtn}>분석 보기 <ArrowRight size="1em" /></span>
                 </div>
