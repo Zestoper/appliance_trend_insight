@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
+import PriceDateLine from '../components/common/PriceDateLine'
+import { useStoredDay } from '../utils/priceStatus'
 import styles from '../styles/Timing.module.css'
 import { API_BASE } from '../config'
 import { priceBasis, priceDay } from '../utils/priceDay'
@@ -542,6 +544,7 @@ export default function Timing() {
   const urlQ   = searchParams.get('q')   || ''
   const urlPid = searchParams.get('pid') || ''
   const urlPrice = searchParams.get('price') || ''
+  const lastDay = useStoredDay()
 
   const [input, setInput] = useState(urlQ)
   const [listResults, setListResults] = useState([])
@@ -635,6 +638,7 @@ export default function Timing() {
             브랜드나 제품명으로 검색해 원하는 제품을 고르면<br />
             30일 가격 이력으로 지금이 구매 적기인지 알려드려요.
           </p>
+          <PriceDateLine day={lastDay} text={`${lastDay}까지의 가격으로 분석했어요.`} />
         </div>
 
         {/* 검색창 */}

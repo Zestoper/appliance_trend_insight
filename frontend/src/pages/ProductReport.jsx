@@ -685,7 +685,7 @@ function ProductReport() {
               </>
             ) : (
               <div className={styles.modalResult}>
-                {alertDone === 'ok'  && <><p className={styles.modalResultIcon}><CircleCheck size="1em" /></p><p>알림이 등록됐습니다!<br/><span>{alertsPaused ? '지금은 새 가격이 들어오지 않아요. 다시 들어오면 그때부터 알려 드려요' : '가격 알림 화면에서 확인할 수 있어요'}</span></p></>}
+                {alertDone === 'ok'  && <><p className={styles.modalResultIcon}><CircleCheck size="1em" /></p><p>알림이 등록됐습니다!<br/><span>{alertsPaused ? '새 가격을 준비하고 있어요. 들어오면 그때부터 알려 드려요' : '가격 알림 화면에서 확인할 수 있어요'}</span></p></>}
                 {alertDone === 'dup' && <><p className={styles.modalResultIcon}><TriangleAlert size="1em" /></p><p>이미 등록된 알림이에요</p></>}
                 {alertDone === 'err' && <><p className={styles.modalResultIcon}><CircleX size="1em" /></p><p>{alertErr || '알림을 등록하지 못했어요. 잠시 후 다시 시도해 주세요'}{alertErr.includes('까지') && <><br/><span>가격 알림 화면에서 안 쓰는 알림을 지우면 새로 등록할 수 있어요</span></>}</p>
                   {alertErr.includes('까지') && <button className={styles.modalBtn} style={{ marginBottom: 8 }} onClick={() => navigate('/alerts')}>가격 알림 관리하기</button>}</>}

@@ -3,10 +3,12 @@ import { useParams, useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import FilterBar from '../components/common/FilterBar'
 import TrendBlock from '../components/common/TrendBlock'
+import PriceDateLine from '../components/common/PriceDateLine'
 import styles from '../styles/ProductList.module.css'
 import { API_BASE } from '../config'
 import { normalizeBrand } from '../utils/brands'
-import { priceBasis } from '../utils/priceDay'
+import { priceDay } from '../utils/priceDay'
+import { useStoredDay } from '../utils/priceStatus'
 import { kindLabel, capacityNum, baseColors, swatchColor } from '../utils/productSpecs'
 import { ArrowLeft, ArrowRight, House, Package } from 'lucide-react'
 
@@ -161,6 +163,8 @@ export default function ProductList() {
   // 필터 중: 거른 목록을 화면에서 15개씩 / 아닐 때: 서버가 준 한 페이지 그대로
   const filteredProducts = filtering ? matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : matched
   const shownTotal = filtering ? matched.length : total
+  const storedDay = useStoredDay()
+  const listDay = priceDay(products.find(p => p.priceAt)?.priceAt) ?? storedDay   // 이 목록의 가격을 받은 날 (지금 가격이면 null)
 
   // 전체 페이지 수 계산 (네이버 API start 파라미터 최대 1000 → 최대 66페이지)
   const totalPages = Math.min(Math.ceil(shownTotal / PAGE_SIZE), 66)
@@ -211,6 +215,7 @@ export default function ProductList() {
           <p className={styles.sub}>
             {loading ? '검색 중...' : filtering ? `조건에 맞는 제품 ${shownTotal.toLocaleString()}개${products.length >= FILTER_FETCH ? ' (관련도 상위 ' + FILTER_FETCH + '개 중)' : ''}` : total > 0 ? `${moreAvailable ? '약 ' : ''}${total.toLocaleString()}개 제품` : '0개 제품'}
           </p>
+          <PriceDateLine day={listDay} />
         </div>
 
         {(kinds.length >= 2 || capRanges || colorChips.length >= 2) && (
@@ -256,7 +261,7 @@ export default function ProductList() {
           </div>
         )}
 
-        <TrendBlock category={category} known={brandPool.key === poolKey ? brandPool.items : null} />
+        <TrendBlock category={category} known={brandPool.key === poolKey ? brandPool.items : null} shownDay={listDay} />
 
         <FilterBar
           products={products}
@@ -307,7 +312,7 @@ export default function ProductList() {
                 <div className={styles.cardFooter}>
                   <span className={styles.price}>
                     {product.price > 0 ? `${product.price.toLocaleString()}원` : '가격 미정'}
-                    {priceBasis(product) && <small className={styles.priceBasis}>{priceBasis(product)}</small>}
+                    {priceDay(product.priceAt) && priceDay(product.priceAt) !== listDay && <small className={styles.priceBasis}>{priceDay(product.priceAt)} 기준</small>}
                   </span>
                   <span className={styles.analyzeBtn}>분석 보기 <ArrowRight size="1em" /></span>
                 </div>

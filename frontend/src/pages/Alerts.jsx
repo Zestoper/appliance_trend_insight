@@ -72,7 +72,7 @@ export default function Alerts() {
         </header>
 
         {paused && (
-          <Notice>새 가격을 받지 못하고 있어서 알림은 잠시 쉬어요.{lastDay && <> 마지막으로 가격을 받은 날은 <b>{lastDay}</b>이에요.</>}</Notice>
+          <Notice>새 가격을 준비하고 있어서 알림은 잠시 쉬어요. 등록한 목표가는 그대로 있어요.</Notice>
         )}
 
         {!isLoggedIn ? (

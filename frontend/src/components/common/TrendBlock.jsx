@@ -7,7 +7,8 @@ import { Package } from 'lucide-react'
 import { IconStarFilled } from '@tabler/icons-react'
 
 // known: 같은 화면의 목록 상품 — 순위보다 나중에 받은 가격이라 같은 제품이면 목록 가격으로 맞춘다
-export default function TrendBlock({ category, known }) {
+// shownDay: 화면 위에 이미 적힌 가격 기준일 — 같은 날짜면 여기서는 다시 적지 않는다
+export default function TrendBlock({ category, known, shownDay }) {
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -37,7 +38,7 @@ export default function TrendBlock({ category, known }) {
   return (
     <div className={styles.wrap}>
       <div className={styles.label}>
-        <span className={styles.labelText}>{category} 인기 TOP 5{day && <small>{day} 가격</small>}</span>
+        <span className={styles.labelText}>{category} 인기 TOP 5{day && day !== shownDay && <small>{day} 가격</small>}</span>
       </div>
 
       <div className={styles.track}>
