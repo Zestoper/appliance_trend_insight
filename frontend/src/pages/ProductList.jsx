@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
+import PriceNotice from '../components/common/PriceNotice'
 import FilterBar from '../components/common/FilterBar'
 import TrendBlock from '../components/common/TrendBlock'
 import styles from '../styles/ProductList.module.css'
@@ -50,7 +51,6 @@ export default function ProductList() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [staleAt, setStaleAt] = useState(null)   // 다나와가 안 돼서 저장된 정보를 보여 줄 때 그 저장 시각
   const [moreAvailable, setMoreAvailable] = useState(false)   // 에누리에서 아직 안 받은 페이지가 있어 개수가 어림값일 때
   const [searchTerm, setSearchTerm] = useState('')
   const [filterState, setFilterState] = useState({ selectedBrands: [], priceRange: null })
@@ -130,7 +130,6 @@ export default function ProductList() {
       .then(data => {
         setProducts(data.items ?? [])
         setTotal(data.total ?? 0)
-        setStaleAt(data.stale ? data.stale_at : null)
         setMoreAvailable(!!data.more_available)
         setLoading(false)
       })
@@ -138,7 +137,6 @@ export default function ProductList() {
         if (e.name === 'AbortError') return
         setProducts([])
         setTotal(0)
-        setStaleAt(null)
         setError(e.message || '서버에 연결할 수 없어요.')
         setLoading(false)
       })
@@ -271,11 +269,7 @@ export default function ProductList() {
           onSortChange={setSort}
         />
 
-        {!loading && staleAt && (
-          <div className={styles.staleNotice}>
-            다나와 · 에누리에서 실시간 가격을 받아오지 못해 {new Date(staleAt).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준 저장된 정보를 보여 드려요. 지금 가격과 다를 수 있어요.
-          </div>
-        )}
+        <PriceNotice />
 
         {loading ? (
           <div className={styles.grid}>

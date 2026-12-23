@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
+import PriceNotice, { usePriceStatus } from '../components/common/PriceNotice'
 import styles from '../styles/Compare.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
 import { fetchProductSpecs, kindLabel, releaseLabel, capacityNum, energyNum } from '../utils/productSpecs'
+import { priceDay } from '../utils/priceDay'
 import { Bell, Lock, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react'
 
 // ── 비교 머리: 제품 카드 (스크롤해도 위에 붙어 있음) ─────────────
@@ -81,6 +83,7 @@ function bestOf(nums, mode = 'max') {
 
 // ── 메인 ─────────────────────────────────────────────────
 const MAX_SLOTS = 3
+const COST_MONTHS = 60   // 전기료까지 친 비용은 5년 사용으로 계산한다
 
 // 제품 카테고리별 관련 브랜드 (제품 선택 시 이 목록으로 교체)
 const PRODUCT_BRANDS = {
@@ -150,7 +153,7 @@ const PRODUCT_SUBTYPES = {
 const toSlot = (product, category) => ({
   id: product.id, title: product.title, image: product.image,
   price: product.price, brand: product.brand, link: product.link,
-  mallName: product.mallName, release: product.release,
+  mallName: product.mallName, release: product.release, priceAt: product.priceAt,
   reviewCount: product.reviewCount, reviewScore: product.reviewScore,
   category,
 })
@@ -160,6 +163,7 @@ export default function Compare() {
   const { state } = useLocation()
 
   const { isLoggedIn, token } = useAuth()
+  const alertsPaused = usePriceStatus()?.live === false
 
   const [list,            setList]            = useState(() => (state?.products ?? []).slice(0, MAX_SLOTS).map(p => toSlot(p, state.category ?? null)))   // 제품 상세의 '비교'로 오면 두 제품이 담긴 채 시작
   const [reports,         setReports]         = useState([null, null, null])
@@ -287,6 +291,20 @@ export default function Compare() {
     })
   }, [list])
 
+  // 한 달 전기료 (에너지공단 자료에 같은 모델이 있을 때만)
+  const [energy, setEnergy] = useState({})
+  useEffect(() => {
+    list.filter(Boolean).forEach(p => {
+      if (energy[p.id] !== undefined) return
+      const params = new URLSearchParams({ title: p.title })
+      if (p.category && p.category !== '제품') params.set('category', p.category)
+      fetch(`${API_BASE}/api/product/energy?${params}`)
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => { if (d) setEnergy(prev => ({ ...prev, [p.id]: d })) })
+        .catch(() => {})
+    })
+  }, [list])
+
   function getTrendScore(r) {
     const data = r?.datalab?.data ?? []
     const recent = data.slice(-28)   // 일별 데이터 → 최근 4주(28일)
@@ -302,8 +320,19 @@ export default function Compare() {
   const names    = list.map((p, i) => sp[i]?.model || p?.brand || `제품 ${i + 1}`)
   const specLoading = list.some(p => p && specs[p.id] === 'loading')
 
+  const storedDays = [...new Set(list.map(p => priceDay(p?.priceAt)).filter(Boolean))]
+  const powers   = list.map(p => energy[p?.id]?.monthly_cost ?? null)
+  // 5년 동안 드는 돈 = 가격 + 한 달 전기료 × 60 — 담은 제품 모두 가격과 전기료를 알 때만 (하나라도 모르면 비교가 안 된다)
+  const totals   = list.length >= 2 && list.every((_, i) => prices[i] && powers[i])
+    ? list.map((_, i) => prices[i] + powers[i] * COST_MONTHS) : list.map(() => null)
+  const costRows = [
+    { label: '한 달 전기료', vals: powers, best: bestOf(powers, 'min'), bestLabel: '가장 적음', fmt: v => `약 ${v.toLocaleString()}원` },
+    { label: '5년 동안 드는 돈 (가격 + 전기료)', vals: totals, best: bestOf(totals, 'min'), bestLabel: '가장 적음', fmt: v => `약 ${v.toLocaleString()}원` },
+  ]
+  const costBasis = list.map(p => energy[p?.id]?.basis).find(Boolean)
+
   const priceRows = [
-    { label: '지금 최저가', vals: prices, best: cheapest, bestLabel: '가장 저렴', fmt: v => `${v.toLocaleString()}원` },
+    { label: storedDays.length ? `최저가 (${storedDays.join(' · ')} 기준)` : '지금 최저가', vals: prices, best: cheapest, bestLabel: '가장 저렴', fmt: v => `${v.toLocaleString()}원` },
     { label: '가장 싼 것과 차이', vals: prices.map(v => (v && prices.filter(Boolean).length >= 2 ? v - minPrice : null)),
       fmt: v => (v === 0 ? '기준' : `+${v.toLocaleString()}원`) },
   ]
@@ -359,7 +388,7 @@ export default function Compare() {
     }
     setAlertBusy(false)
     const parts = []
-    if (ok) parts.push(`${ok}개 등록했어요 · 지금 가격보다 내려가면 알려 드려요`)
+    if (ok) parts.push(`${ok}개 등록했어요 · ${alertsPaused ? '새 가격이 다시 들어오면 그때부터 알려 드려요' : '지금 가격보다 내려가면 알려 드려요'}`)
     if (dup) parts.push(`${dup}개는 이미 등록되어 있어요`)
     if (fail) parts.push(fail)
     setAlertMsg(parts.join(' · '))
@@ -387,6 +416,8 @@ export default function Compare() {
           <h1 className={styles.title}>제품 비교</h1>
           <p className={styles.subtitle}>최대 3개 제품을 나란히 비교해보세요</p>
         </div>
+
+        <PriceNotice />
 
         {/* 제품 고르기 — 품목 탭 한 줄 · 검색 + 필터 한 줄 · 줄 목록 (유아이볼 필터 · 목록 패턴) */}
         <section className={styles.picker}>
@@ -547,6 +578,10 @@ export default function Compare() {
             </div>
 
             <CmpTable title="가격" rows={priceRows} names={names} diffOnly={diffOnly} />
+            <CmpTable title="전기료까지 치면" rows={costRows} names={names} diffOnly={diffOnly} />
+            {powers.some(Boolean) && (
+              <p className={styles.tblHint}>{['에너지공단 자료 기준', costBasis, '기본요금과 세금 제외 · 전기요금이 그대로라고 보고 계산했어요'].filter(Boolean).join(' · ')}</p>
+            )}
             <CmpTable title="세부 정보" rows={detailRows} names={names} diffOnly={diffOnly} />
             <CmpTable title="후기 · 관심" rows={reviewRows} names={names} diffOnly={diffOnly} />
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { IconBell, IconBellRinging, IconPhoto, IconTrash } from '@tabler/icons-react'
 import Navbar from '../components/common/Navbar'
+import PriceNotice from '../components/common/PriceNotice'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
 import s from '../styles/Alerts.module.css'
@@ -66,6 +67,8 @@ export default function Alerts() {
             <span className={s.count}>{count}{limit ? ` / ${limit}` : ''}개 등록</span>
           )}
         </header>
+
+        <PriceNotice extra="새 가격이 다시 들어올 때까지 알림은 잠시 쉬어요." />
 
         {!isLoggedIn ? (
           <div className={s.box}>

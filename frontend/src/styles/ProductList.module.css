@@ -313,17 +313,6 @@
 }
 .invalidBtn:hover { opacity: 0.85; }
 
-/* 다나와 점검 · 접속 차단 등으로 저장된 정보를 보여 줄 때 */
-.staleNotice {
-  margin: 0 0 16px;
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
-  color: var(--warn);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
 /* 종류 · 용량 거르기 (2026-12 · 에누리 사양 기준) */
 .specFilters {
   display: flex; flex-direction: column; gap: 10px;
