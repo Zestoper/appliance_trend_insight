@@ -1,14 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
-import PriceNotice, { usePriceStatus } from '../components/common/PriceNotice'
-import { SourceTabs, PublicNotice } from '../components/common/SourceTabs'
-import { CONTRACT_LABEL, isContract } from '../utils/priceKind'
 import styles from '../styles/Compare.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
 import { fetchProductSpecs, kindLabel, releaseLabel, capacityNum, energyNum } from '../utils/productSpecs'
-import { priceDay } from '../utils/priceDay'
 import { Bell, Lock, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react'
 
 // ── 비교 머리: 제품 카드 (스크롤해도 위에 붙어 있음) ─────────────
@@ -26,10 +22,7 @@ function HeadCard({ product, spec, isCheapest, onRemove, onReport }) {
       </div>
       {meta && <p className={styles.headMeta}>{meta}</p>}
       <p className={styles.headName}>{product.title}</p>
-      <p className={styles.headPrice}>
-        {product.price > 0 ? `${product.price.toLocaleString()}원` : '가격 미정'}
-        {isContract(product) && <small className={styles.priceKind}>{CONTRACT_LABEL}</small>}
-      </p>
+      <p className={styles.headPrice}>{product.price > 0 ? `${product.price.toLocaleString()}원` : '가격 미정'}</p>
       <button className={styles.headBtn} onClick={onReport}>제품 보기</button>
     </div>
   )
@@ -88,7 +81,6 @@ function bestOf(nums, mode = 'max') {
 
 // ── 메인 ─────────────────────────────────────────────────
 const MAX_SLOTS = 3
-const COST_MONTHS = 60   // 전기료까지 친 비용은 5년 사용으로 계산한다
 
 // 제품 카테고리별 관련 브랜드 (제품 선택 시 이 목록으로 교체)
 const PRODUCT_BRANDS = {
@@ -158,8 +150,7 @@ const PRODUCT_SUBTYPES = {
 const toSlot = (product, category) => ({
   id: product.id, title: product.title, image: product.image,
   price: product.price, brand: product.brand, link: product.link,
-  mallName: product.mallName, release: product.release, priceAt: product.priceAt,
-  priceKind: product.priceKind, model: product.model,
+  mallName: product.mallName, release: product.release,
   reviewCount: product.reviewCount, reviewScore: product.reviewScore,
   category,
 })
@@ -169,8 +160,6 @@ export default function Compare() {
   const { state } = useLocation()
 
   const { isLoggedIn, token } = useAuth()
-  const priceStatus = usePriceStatus()
-  const alertsPaused = priceStatus?.live === false
 
   const [list,            setList]            = useState(() => (state?.products ?? []).slice(0, MAX_SLOTS).map(p => toSlot(p, state.category ?? null)))   // 제품 상세의 '비교'로 오면 두 제품이 담긴 채 시작
   const [reports,         setReports]         = useState([null, null, null])
@@ -181,7 +170,6 @@ export default function Compare() {
   const [filters,         setFilters]         = useState({ product: null, brand: null, price: null, sort: null, subtype: null })
   const [catProducts,     setCatProducts]     = useState([])
   const [catLoading,      setCatLoading]      = useState(false)
-  const [source,          setSource]          = useState(() => (isContract(state?.products?.[0]) ? 'public' : 'shop'))   // 판매처 제품 / 조달청 제품
   const [catMismatch,     setCatMismatch]     = useState(null)  // { current, incoming }
   const [pickQ,           setPickQ]           = useState('')    // 고르기 상자 검색어 (모델명 · 제품명)
   const [pickQDebounced,  setPickQDebounced]  = useState('')
@@ -195,10 +183,7 @@ export default function Compare() {
     if (!product && !brand && !price && !pickQDebounced) { setCatProducts([]); return }
 
     // 검색어: 직접 찾은 말이 있으면 그것 (품목을 골랐으면 그 품목 안에서) / 없으면 브랜드 + 세부타입 + 제품
-    const isPublic = source === 'public'
-    // 조달청 제품은 타입 구분이 없고 품목은 따로 넘기므로 검색어에는 직접 찾은 말과 브랜드만 넣는다
-    const query = isPublic ? [pickQDebounced, brand].filter(Boolean).join(' ')
-      : pickQDebounced || [brand, subtype, product].filter(Boolean).join(' ') || '가전제품'
+    const query = pickQDebounced || [brand, subtype, product].filter(Boolean).join(' ') || '가전제품'
     // 가격순 정렬은 Naver API에 맡기면 렌탈(1원) 제품이 100개 채워지므로 sim으로 fetch 후 클라이언트 정렬
     const apiSort = sort === '최신순' ? 'date' : 'sim'
 
@@ -206,13 +191,9 @@ export default function Compare() {
     setCatProducts([])
 
     const categoryParam = product ? `&category=${encodeURIComponent(product)}` : ''
-    let alive = true
-    fetch(isPublic
-      ? `${API_BASE}/api/public-products?q=${encodeURIComponent(query)}&page=1&display=100&sort=${apiSort}${categoryParam}`
-      : `${API_BASE}/api/naver/products?query=${encodeURIComponent(query)}&page=1&display=100&sort=${apiSort}${categoryParam}`)
+    fetch(`${API_BASE}/api/naver/products?query=${encodeURIComponent(query)}&page=1&display=100&sort=${apiSort}${categoryParam}`)
       .then(r => r.json())
       .then(data => {
-        if (!alive) return      // 그사이 조건이나 탭을 바꿨으면 버린다
         let items = (data.items ?? []).filter(p => !p.title.includes('렌탈') && p.price !== 1)
         // 네이버 쇼핑 검색은 "LG TV"처럼 브랜드를 검색어에 넣어도 텍스트 관련도로만
         // 찾기 때문에 실제로는 다른 브랜드(삼성 등) 제품도 섞여 들어온다 — brand 필드로
@@ -234,9 +215,8 @@ export default function Compare() {
         setCatProducts(items.slice(0, 40))
         setCatLoading(false)
       })
-      .catch(() => { if (alive) setCatLoading(false) })
-    return () => { alive = false }
-  }, [filters, pickQDebounced, source])
+      .catch(() => setCatLoading(false))
+  }, [filters, pickQDebounced])
 
   useEffect(() => {
     list.forEach((product, idx) => {
@@ -307,20 +287,6 @@ export default function Compare() {
     })
   }, [list])
 
-  // 한 달 전기료 (에너지공단 자료에 같은 모델이 있을 때만)
-  const [energy, setEnergy] = useState({})
-  useEffect(() => {
-    list.filter(Boolean).forEach(p => {
-      if (energy[p.id] !== undefined) return
-      const params = new URLSearchParams({ title: p.title })
-      if (p.category && p.category !== '제품') params.set('category', p.category)
-      fetch(`${API_BASE}/api/product/energy?${params}`)
-        .then(r => (r.ok ? r.json() : null))
-        .then(d => { if (d) setEnergy(prev => ({ ...prev, [p.id]: d })) })
-        .catch(() => {})
-    })
-  }, [list])
-
   function getTrendScore(r) {
     const data = r?.datalab?.data ?? []
     const recent = data.slice(-28)   // 일별 데이터 → 최근 4주(28일)
@@ -331,31 +297,14 @@ export default function Compare() {
 
   const sp       = list.map(p => { const d = p ? specs[p.id] : null; return d && d !== 'loading' ? d : null })
   const prices   = list.map(p => p?.price > 0 ? p.price : null)
-  // 최저가와 공공기관 계약 가격은 기준이 달라서 섞여 있으면 어느 쪽이 싼지 말하지 않는다
-  const contracts = list.map(isContract)
-  const mixed    = contracts.some(Boolean) && !contracts.every(Boolean)
-  const cheapest = mixed ? [] : bestOf(prices, 'min')
+  const cheapest = bestOf(prices, 'min')
   const minPrice = Math.min(...prices.filter(Boolean))
   const names    = list.map((p, i) => sp[i]?.model || p?.brand || `제품 ${i + 1}`)
   const specLoading = list.some(p => p && specs[p.id] === 'loading')
 
-  const storedDays = [...new Set(list.map(p => priceDay(p?.priceAt)).filter(Boolean))]
-  const powers   = list.map(p => energy[p?.id]?.monthly_cost ?? null)
-  // 5년 동안 드는 돈 = 가격 + 한 달 전기료 × 60 — 담은 제품 모두 가격과 전기료를 알 때만 (하나라도 모르면 비교가 안 된다)
-  const totals   = !mixed && list.length >= 2 && list.every((_, i) => prices[i] && powers[i])
-    ? list.map((_, i) => prices[i] + powers[i] * COST_MONTHS) : list.map(() => null)
-  const costRows = [
-    { label: '한 달 전기료', vals: powers, best: bestOf(powers, 'min'), bestLabel: '가장 적음', fmt: v => `약 ${v.toLocaleString()}원` },
-    { label: '5년 동안 드는 돈 (가격 + 전기료)', vals: totals, best: bestOf(totals, 'min'), bestLabel: '가장 적음', fmt: v => `약 ${v.toLocaleString()}원` },
-  ]
-  const costBasis = list.map(p => energy[p?.id]?.basis).find(Boolean)
-
   const priceRows = [
-    mixed
-      ? { label: '가격', vals: prices.map((v, i) => (v ? `${v.toLocaleString()}원 (${contracts[i] ? CONTRACT_LABEL : `${priceDay(list[i].priceAt) ?? '지금'} 최저가`})` : null)) }
-      : { label: contracts.some(Boolean) ? CONTRACT_LABEL : storedDays.length ? `최저가 (${storedDays.join(' · ')} 기준)` : '지금 최저가',
-          vals: prices, best: cheapest, bestLabel: '가장 저렴', fmt: v => `${v.toLocaleString()}원` },
-    { label: '가장 싼 것과 차이', vals: prices.map(v => (v && !mixed && prices.filter(Boolean).length >= 2 ? v - minPrice : null)),
+    { label: '지금 최저가', vals: prices, best: cheapest, bestLabel: '가장 저렴', fmt: v => `${v.toLocaleString()}원` },
+    { label: '가장 싼 것과 차이', vals: prices.map(v => (v && prices.filter(Boolean).length >= 2 ? v - minPrice : null)),
       fmt: v => (v === 0 ? '기준' : `+${v.toLocaleString()}원`) },
   ]
   const caps = sp.map(d => d?.specs?.capacity ?? null)
@@ -383,15 +332,13 @@ export default function Compare() {
     { label: '검색 관심도 (최근 4주 평균)', vals: trends, best: bestOf(trends, 'max'), fmt: v => `${v} / 100` },
   ]
 
-  // 공공기관 계약 가격은 매일 바뀌는 판매 가격이 아니라서 알림 대상이 아니다
-  const alertable = filled.filter(p => p.price > 0 && !isContract(p))
-
   // 비교 중인 제품 모두 가격 알림 — 지금 가격보다 내려가면 알려 준다
   async function alertAll() {
     if (!isLoggedIn) { navigate('/login'); return }
     setAlertBusy(true)
     let ok = 0, dup = 0, fail = ''
-    for (const p of alertable) {
+    for (const p of filled) {
+      if (!(p.price > 0)) continue
       try {
         const res = await fetch(`${API_BASE}/api/user/alerts`, {
           method: 'POST',
@@ -412,7 +359,7 @@ export default function Compare() {
     }
     setAlertBusy(false)
     const parts = []
-    if (ok) parts.push(`${ok}개 등록했어요 · ${alertsPaused ? '새 가격이 다시 들어오면 그때부터 알려 드려요' : '지금 가격보다 내려가면 알려 드려요'}`)
+    if (ok) parts.push(`${ok}개 등록했어요 · 지금 가격보다 내려가면 알려 드려요`)
     if (dup) parts.push(`${dup}개는 이미 등록되어 있어요`)
     if (fail) parts.push(fail)
     setAlertMsg(parts.join(' · '))
@@ -441,9 +388,6 @@ export default function Compare() {
           <p className={styles.subtitle}>최대 3개 제품을 나란히 비교해보세요</p>
         </div>
 
-        {priceStatus?.public_products > 0 && <SourceTabs source={source} onChange={setSource} publicCount={priceStatus.public_products} />}
-        {source === 'public' ? <PublicNotice /> : <PriceNotice />}
-
         {/* 제품 고르기 — 품목 탭 한 줄 · 검색 + 필터 한 줄 · 줄 목록 (유아이볼 필터 · 목록 패턴) */}
         <section className={styles.picker}>
           <div className={styles.pickTabs} role="tablist" aria-label="품목">
@@ -471,7 +415,7 @@ export default function Compare() {
               />
               {pickQ && <button className={styles.pickClear} onClick={() => setPickQ('')} aria-label="검색어 지우기"><X size="1em" /></button>}
             </label>
-            {source === 'shop' && filters.product && PRODUCT_SUBTYPES[filters.product] && (
+            {filters.product && PRODUCT_SUBTYPES[filters.product] && (
               <select
                 className={`${styles.pickSelect} ${filters.subtype ? styles.pickSelectOn : ''}`}
                 value={filters.subtype ?? ''}
@@ -543,10 +487,7 @@ export default function Compare() {
                           <span className={styles.pickInfo}>
                             <span className={styles.pickMeta}>{[p.brand, p.mallName].filter(Boolean).join(' · ')}</span>
                             <span className={styles.pickName}>{p.title}</span>
-                            <span className={styles.pickPrice}>
-                              {p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}
-                              {isContract(p) && <small className={styles.priceKind}>{CONTRACT_LABEL}</small>}
-                            </span>
+                            <span className={styles.pickPrice}>{p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}</span>
                           </span>
                           <button
                             className={added ? styles.pickBtnOn : styles.pickBtn}
@@ -597,7 +538,7 @@ export default function Compare() {
           <>
             <div className={styles.tblToolbar}>
               <p className={styles.tblHint}>
-                {specLoading ? '제품 세부 정보를 불러오는 중이에요…' : `더 나은 값에 표시가 붙어요 · 사양은 ${contracts.every(Boolean) ? '조달청 등록' : contracts.some(Boolean) ? '에누리 상품 · 조달청 등록' : '에누리 상품'} 정보 기준`}
+                {specLoading ? '제품 세부 정보를 불러오는 중이에요…' : '더 나은 값에 표시가 붙어요 · 사양은 에누리 상품 정보 기준'}
               </p>
               <label className={styles.diffToggle}>
                 <input type="checkbox" checked={diffOnly} onChange={e => setDiffOnly(e.target.checked)} />
@@ -606,11 +547,6 @@ export default function Compare() {
             </div>
 
             <CmpTable title="가격" rows={priceRows} names={names} diffOnly={diffOnly} />
-            {mixed && <p className={styles.tblHint}>최저가와 공공기관 계약 가격은 기준이 달라서 어느 쪽이 싼지 표시하지 않아요</p>}
-            <CmpTable title="전기료까지 치면" rows={costRows} names={names} diffOnly={diffOnly} />
-            {powers.some(Boolean) && (
-              <p className={styles.tblHint}>{['에너지공단 자료 기준', costBasis, '기본요금과 세금 제외 · 전기요금이 그대로라고 보고 계산했어요'].filter(Boolean).join(' · ')}</p>
-            )}
             <CmpTable title="세부 정보" rows={detailRows} names={names} diffOnly={diffOnly} />
             <CmpTable title="후기 · 관심" rows={reviewRows} names={names} diffOnly={diffOnly} />
 
@@ -641,11 +577,9 @@ export default function Compare() {
               )}
               <div className={styles.aiBoxBtns}>
                 <button className={styles.aiAskBtn} onClick={askAi}><MessageCircle size="1em" /> AI에게 물어보기</button>
-                {alertable.length > 0 && (
-                  <button className={styles.aiAlertBtn} onClick={alertAll} disabled={alertBusy}>
-                    <Bell size="1em" /> {alertBusy ? '등록 중…' : `${alertable.length === 1 ? '판매처' : alertable.length === 2 ? '두' : '세'} 제품 가격 알림 받기`}
-                  </button>
-                )}
+                <button className={styles.aiAlertBtn} onClick={alertAll} disabled={alertBusy}>
+                  <Bell size="1em" /> {alertBusy ? '등록 중…' : `${filled.length === 2 ? '두' : '세'} 제품 가격 알림 받기`}
+                </button>
               </div>
               {alertMsg && <p className={styles.aiBoxNote}>{alertMsg}{' '}<button className={styles.linkBtn} onClick={() => navigate('/alerts')}>가격 알림 관리</button></p>}
             </section>

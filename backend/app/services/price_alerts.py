@@ -307,10 +307,6 @@ async def check_price_alerts():
     """하루 한 번 (price_service.price_snapshot_loop가 매일 수집 뒤에 run_once_per_day로 부른다).
     메모리가 부족해 중간에 멈추면 False → 완료 기록이 안 남아 다음에 다시 돈다
     (이미 보낸 푸시는 DB에 기록돼 있어 두 번 가지 않는다)."""
-    from app.services.live_price import live_fetch_on
-    if not live_fetch_on():
-        print("[alerts] 상품 가격 가져오기가 꺼져 있어 알림 확인을 건너뜀")
-        return True
     from app.database import fetchall, execute
     from app.services.product_match import product_key_for
     from app.services.product_price import build_price_block

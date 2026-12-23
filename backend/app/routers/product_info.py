@@ -81,20 +81,7 @@ async def product_specs(
     variants: bool = Query(True),
 ):
     from app.services.enuri_search import enuri_search_items
-    from app.services.g2b_shop import find, is_g2b_id
     from app.services.product_match import product_key_for
-
-    if is_g2b_id(id):       # 조달청 제품은 등록 정보를 그대로 쓴다
-        try:
-            it = await find(id)
-        except Exception as e:
-            print(f"[product-specs] 조달청 제품 조회 실패 '{id}': {type(e).__name__}: {e}")
-            it = None
-        if not it:
-            return {"found": False}
-        return {"found": True, **_brief(it), "categories": it["categories"], "description": None, "specs": it["specs"],
-                "highlights": [], "reviewCount": 0, "reviewScore": 0, "sellerCount": 0, "model": it["model"],
-                "variants": [], "source": "g2b"}
 
     title = re.sub(r"\s+", " ", title).strip()
     key = (title, id, "v" if variants else "")
@@ -106,16 +93,8 @@ async def product_specs(
     try:
         items = await enuri_search_items(model or title)
     except Exception as e:
-        # 에누리에 물어볼 수 없으면 저장해 둔 검색 결과의 사양을 쓴다 (사양은 가격과 달리 바뀌지 않는다)
-        from app.services.live_price import live_fetch_on
-        from app.services.search_store import find_stored_items
-        if live_fetch_on():
-            print(f"[product-specs] '{title}' 에누리 검색 실패: {type(e).__name__} {e}")
-        try:
-            items = await find_stored_items(id, model)
-        except Exception as e2:
-            print(f"[product-specs] '{title}' 저장된 사양 조회 실패: {type(e2).__name__}: {e2}")
-            return {"found": False}
+        print(f"[product-specs] '{title}' 에누리 검색 실패: {type(e).__name__} {e}")
+        return {"found": False}
 
     hit = None
     if id:
@@ -189,7 +168,6 @@ async def similar_products(
     from app.config import CATEGORY_RULES
     from app.services.product_match import brand_from_title, detect_category, product_key_for
     from app.routers.naver import search_products
-    from app.services.g2b_shop import all_items, is_g2b_id
     from app.services.similar_products import pick_similar
 
     model, _ = product_key_for(title)
@@ -198,10 +176,7 @@ async def similar_products(
             category = await detect_category(title, category or "", model)
         if not category:
             return {"category": None, "items": []}
-        if is_g2b_id(id):    # 가격 기준이 같은 것끼리 — 조달청 제품은 조달청 제품과만 견준다
-            found = {"items": [it for it in await all_items() if it["category"] == category]}
-        else:
-            found = await search_products(query=category, page=1, display=60, sort="sim", category=category)
+        found = await search_products(query=category, page=1, display=60, sort="sim", category=category)
     except Exception as e:
         print(f"[similar] 비슷한 제품 조회 실패 '{title[:40]}': {type(e).__name__}: {e}")
         return {"category": category, "items": []}
@@ -211,43 +186,6 @@ async def similar_products(
         brand_of=lambda it: brand_from_title(it.get("title", "")) or it.get("brand") or None,
     )
     return {"category": category, "items": items}
-
-
-@router.get("/api/price-status")
-async def price_status():
-    """상품 가격을 지금 가져오고 있는지 · 마지막으로 가져온 시각 (화면의 '○월 ○일 기준' 안내) · 조달청 제품 수와 받은 시각."""
-    from app.services.g2b_shop import all_items, updated_at
-    from app.services.live_price import last_price_at, live_fetch_on
-    try:
-        at = await last_price_at()
-    except Exception as e:
-        print(f"[price-status] 마지막 가격 시각 조회 실패: {type(e).__name__}: {e}")
-        at = None
-    try:
-        public, public_at = len(await all_items()), await updated_at()
-    except Exception as e:
-        print(f"[price-status] 조달청 제품 수 조회 실패: {type(e).__name__}: {e}")
-        public, public_at = 0, None
-    return {"live": live_fetch_on(), "last_at": at, "public_products": public, "public_at": public_at}
-
-
-@router.get("/api/product/price-index")
-async def product_price_index(
-    title: str = Query("", max_length=300),
-    category: str | None = Query(None, max_length=50),
-):
-    """통계청 품목별 물가지수로 본 이 품목의 가격 추이. 자료가 없는 품목이면 index가 비어 있다 — 화면은 그 칸을 숨긴다."""
-    from app.config import CATEGORY_RULES
-    from app.services.price_index import price_index
-    from app.services.product_match import detect_category, product_key_for
-    try:
-        if category not in CATEGORY_RULES:
-            q = (title or category or "").strip()
-            category = await detect_category(q, category or "", product_key_for(q)[0]) if q else None
-        return {"category": category, "index": await price_index(category)}
-    except Exception as e:
-        print(f"[price-index] 가격 추이 조회 실패 '{title[:40]}': {type(e).__name__}: {e}")
-        return {"category": None, "index": None}
 
 
 @router.get("/api/product/energy")

@@ -256,20 +256,3 @@ async def load_fallback(query: str) -> tuple[list[dict], float] | None:
     except Exception as e:
         logger.warning("[search-store] 예비 결과 읽기 실패 [%s]: %s", query, e)
     return None
-
-
-async def find_stored_items(product_id: str = "", model: str | None = None) -> list[dict]:
-    """저장해 둔 검색 결과에서 상품 번호나 모델명이 맞는 상품을 꺼낸다 (사양까지 들어 있는 것 우선 · 최근 저장분 먼저)."""
-    from app.database import fetchall
-    pats = ([f'%"id": {json.dumps(product_id)}%'] if product_id else []) + ([f"%{model}%"] if model and len(model) >= 5 else [])
-    found: list[dict] = []
-    for pat in pats:
-        rows = await fetchall("SELECT items FROM search_store WHERE items LIKE %s ORDER BY updated_at DESC LIMIT 3", (pat,))
-        for row in rows:
-            data = row["items"]
-            for it in data if isinstance(data, list) else json.loads(data):
-                if (product_id and str(it.get("id")) == product_id) or (model and model.upper() in (it.get("title") or "").upper()):
-                    found.append(it)
-        if any(it.get("specs") for it in found):
-            break
-    return sorted(found, key=lambda it: not it.get("specs"))

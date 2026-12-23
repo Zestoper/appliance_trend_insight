@@ -219,11 +219,7 @@ async def get_best_price(query: str = Query(..., min_length=1), category: str = 
             return False
         return not ref_price or ref_price * 0.4 <= p <= ref_price * 3
 
-    try:
-        danawa = await danawa_search_products(query=query, page=1, display=20, sort="asc", category=category)
-    except Exception as e:      # 상품을 가져올 수 없고 저장된 것도 없는 모델 → 오류 대신 '가격 없음'
-        print(f"[best-price] '{query[:40]}' 가격 없음: {type(e).__name__}")
-        danawa = {"items": []}
+    danawa = await danawa_search_products(query=query, page=1, display=20, sort="asc", category=category)
     best = next((it for it in danawa["items"] if _real_product(it)), None)
     # 다나와가 막히면 에누리 결과가 온다 — 출처를 그대로 밝힌다
     source = "에누리" if best and best.get("mallName") == "에누리 최저가비교" else "다나와"
@@ -251,12 +247,10 @@ async def get_best_price(query: str = Query(..., min_length=1), category: str = 
 
     return {
         "available": True,
-        "title":     best.get("title", ""),
         "price":     best["price"],
         "link":      best["link"],
         "mallName":  best.get("mallName", ""),
         "source":    source,
-        "price_at":  best.get("priceAt"),   # 저장된 가격이면 그 시각 (화면이 '현재가'라고 쓰지 않게)
     }
 
 

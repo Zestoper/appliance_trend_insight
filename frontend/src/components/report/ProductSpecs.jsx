@@ -1,5 +1,5 @@
 // 단일 제품 화면의 분류 · 세부 정보 · 색상/용량 · 핵심 포인트 (2026-12)
-// 값은 /api/product/specs(에누리 상품 정보 · 조달청 등록 정보)에서 온 것만 쓴다 — 없는 칸은 그리지 않는다.
+// 값은 /api/product/specs(에누리 상품 정보)에서 온 것만 쓴다 — 없는 칸은 그리지 않는다.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API_BASE } from '../../config'
@@ -200,11 +200,7 @@ export function SpecSections({ spec, release }) {
               </tbody>
             </table>
           </div>
-          <p className={styles.source}>
-            {spec?.source === 'g2b'
-              ? '조달청 나라장터쇼핑몰 등록 정보 기준 · 에너지 효율은 조달청 인증 정보와 에너지공단 자료예요'
-              : '에누리 상품 정보 기준 · 등록 연도는 에누리에 상품이 처음 올라온 때예요'}
-          </p>
+          <p className={styles.source}>에누리 상품 정보 기준 · 등록 연도는 에누리에 상품이 처음 올라온 때예요</p>
         </section>
       )}
     </>

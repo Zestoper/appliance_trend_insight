@@ -179,12 +179,37 @@ async def fetch_airkorea_history(days: int = 90) -> list[dict]:
 
 
 async def fetch_kosis_cpi() -> list[dict]:
-    """통계청 KOSIS: 소비자물가지수(전체) 월별 최근 2년. 표 번호가 바뀌어도 이름으로 찾아 받는다 (services/price_index.py)."""
-    from app.services.price_index import TOTAL_TABLE, fetch_table
+    """통계청 KOSIS: 소비자물가지수 월별 (최근 2년) — tblId=DT_1J22003"""
+    if not KOSIS_KEY:
+        return []
+    end_ym   = date.today().strftime("%Y%m")
+    start_ym = (date.today() - timedelta(days=730)).strftime("%Y%m")
+    url = "https://kosis.kr/openapi/Param/statisticsParameterData.do"
+    params = {
+        "method":     "getList",
+        "apiKey":     KOSIS_KEY,
+        "orgId":      "101",
+        "tblId":      "DT_1J22003",   # 소비자물가지수(2020=100)
+        "itmId":      "T ",            # 총지수
+        "objL1":      "T10 ",          # 전국
+        "prdSe":      "M",
+        "startPrdDe": start_ym,
+        "endPrdDe":   end_ym,
+        "format":     "json",
+        "jsonVD":     "Y",
+    }
     try:
-        rows = await fetch_table(TOTAL_TABLE, newEstPrdCnt="25")
-        return [{"ym": r["PRD_DE"], "cpi": float(r["DT"])} for r in rows
-                if r.get("DT") and r.get("C1_NM") == "전국"]
+        async with httpx.AsyncClient(timeout=15.0) as c:
+            r = await c.get(url, params=params)
+        items = r.json()
+        return [
+            {
+                "ym":  item["PRD_DE"],
+                "cpi": float(item["DT"]),
+            }
+            for item in items
+            if item.get("DT") and item.get("C1_NM") == "전국"
+        ]
     except Exception as e:
         logger.warning("[KOSIS] CPI 수집 실패: %s", e)
         return []
@@ -702,14 +727,6 @@ async def _refresh_ext_data_once() -> None:
     except Exception as e:
         logger.warning("[PublicData] KOSIS CPI 갱신 실패: %s", e)
 
-    # 통계청 품목별 물가지수 (제품 상세 · 구매 타이밍 · AI 상담의 '가격 추이')
-    try:
-        from app.services.price_index import refresh_price_index
-        n = await refresh_price_index()
-        logger.info("[PublicData] KOSIS 품목별 물가지수 %d개 품목 캐시 저장", n)
-    except Exception as e:
-        logger.warning("[PublicData] KOSIS 품목별 물가지수 갱신 실패: %s", e)
-
     # 소비자원 KCA 피해접수 (한 번 받아서 카테고리별로 나눔)
     try:
         kca_rows = await fetch_kca_rows()
@@ -754,16 +771,10 @@ async def _refresh_ext_data_once() -> None:
 
 async def ext_data_refresh_loop() -> None:
     """서버 시작 시 1회 즉시 갱신, 이후 24h마다 반복."""
-    from app.services.g2b_shop import refresh_products
     from app.services.price_service import run_once_per_day
     # 가격 수집과 동시에 돌면 메모리가 몰리므로 2분 늦게 시작한다
     await asyncio.sleep(120)
     while True:
-        # v5: 품목별 물가지수가 추가되어 배포 당일 한 번 더 채우도록 기록 키를 바꿈
-        await run_once_per_day("ext_data:v5", _refresh_ext_data_once)
-        # 조달청 나라장터쇼핑몰 제품 · 사진 (에너지공단 등급을 받은 뒤에 돌아야 효율등급이 붙는다)
-        try:
-            await run_once_per_day("g2b_products:v1", refresh_products)
-        except Exception as e:
-            logger.warning("[PublicData] 조달청 제품 갱신 실패: %s", type(e).__name__)
+        # v4: 에너지공단 캐시 키가 v4로 바뀌어 배포 당일 한 번 더 채우도록 기록 키를 바꿈
+        await run_once_per_day("ext_data:v4", _refresh_ext_data_once)
         await asyncio.sleep(6 * 3600)

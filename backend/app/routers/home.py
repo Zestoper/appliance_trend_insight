@@ -173,14 +173,7 @@ async def home_deals(limit: int = 4, per_cat: int = 0):
     if hit and time.time() - hit[0] < _DEALS_TTL:
         return hit[1]
     from app.database import fetchall, fetchone
-    from app.services.live_price import last_price_at, live_fetch_on
     today = _kst_today()
-    if not live_fetch_on():
-        # 가격 가져오기가 꺼져 있으면 마지막으로 가져온 날을 기준으로 고른다 (화면에 그 날짜를 적는다)
-        try:
-            today = min(today, date.fromisoformat((await last_price_at() or today.isoformat())[:10]))
-        except Exception as e:
-            logger.warning("[home] 마지막 가격 시각 조회 실패: %s", e)
     since = (today - timedelta(days=DEAL_DAYS)).isoformat()
     fresh_since = (today - timedelta(days=FRESH_DAYS)).isoformat()
     try:
@@ -191,8 +184,6 @@ async def home_deals(limit: int = 4, per_cat: int = 0):
             "GROUP BY product_key, product_name, snapshot_date",
             (since, PRODUCT_KEY_RE),
         )
-        # 저장된 가격이 뒷날짜로 다시 쌓인 줄은 뺀다 (2026-12-23에 고친 문제)
-        rows = [r for r in rows if str(r["snapshot_date"])[:10] <= today.isoformat()]
         tracked = await fetchone(
             "SELECT COUNT(DISTINCT product_key) AS n FROM product_price_history "
             "WHERE snapshot_date >= %s AND product_key ~ %s",
@@ -350,19 +341,6 @@ async def _build_rising() -> dict:
     out["updated_at"] = datetime.now().isoformat(timespec="minutes")
     out["source"] = "네이버 데이터랩"
     return out
-
-
-@router.get("/price-index")
-async def home_price_index():
-    """통계청 품목별 물가지수 — 1년 전보다 많이 내린 품목부터. 더 넓은 품목 값(청소기 전체 등)은 뺀다."""
-    from app.services.price_index import ITEM_OF, price_index
-    rows = [r for c in ITEM_OF if (r := await price_index(c)) and not r["is_broader"]]
-    if not rows:
-        return {"items": []}
-    newest = max(r["ym"] for r in rows)
-    rows = sorted((r for r in rows if r["ym"] == newest), key=lambda r: r["yoy_pct"])
-    return {"items": [{"name": r["category"], "yoy_pct": r["yoy_pct"], "level": r["level"]} for r in rows],
-            "source": rows[0]["source"]}
 
 
 @router.get("/rising")
