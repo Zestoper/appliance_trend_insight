@@ -4,7 +4,6 @@ import { IconBell, IconBellRinging, IconPhoto, IconTrash } from '@tabler/icons-r
 import Navbar from '../components/common/Navbar'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
-import { isActiveBusiness } from '../utils/role'
 import s from '../styles/Alerts.module.css'
 
 const won = n => `${Number(n).toLocaleString('ko-KR')}원`
@@ -17,10 +16,9 @@ const kDate = iso => {
 // 가격 알림 — 내가 등록한 알림 목록 (실제 서버 값만 보여 준다)
 export default function Alerts() {
   const navigate = useNavigate()
-  const { isLoggedIn, token, user } = useAuth()
+  const { isLoggedIn, token } = useAuth()
   const [data, setData] = useState({ token: null, alerts: null, summary: null, error: false })
   const [deleting, setDeleting] = useState({})
-  const business = isActiveBusiness(user)
 
   useEffect(() => {
     if (!isLoggedIn || !token) return
@@ -108,7 +106,7 @@ export default function Alerts() {
                         : a.min_price != null && a.target_price
                           ? <span className={s.chip}>목표까지 {won(a.min_price - a.target_price)}</span>
                           : null}
-                      {business && a.vs_hist_pct != null && (
+                      {a.vs_hist_pct != null && (
                         <span className={s.chip}>
                           {Math.round(a.vs_hist_pct) === 0
                             ? '역대 평균과 비슷함'

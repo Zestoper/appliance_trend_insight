@@ -427,8 +427,8 @@ export function RisingBox({ rising }) {
   )
 }
 
-/* ── 가격 알림 안내 (권한마다 다르게) ───────────────────────── */
-export function AlertCard({ isLoggedIn, business, name, alerts, summary }) {
+/* ── 가격 알림 안내 ───────────────────────── */
+export function AlertCard({ isLoggedIn, name, alerts, summary }) {
   const [showAll, setShowAll] = useState(false)
   const navigate = useNavigate()
   if (!isLoggedIn) {
@@ -480,7 +480,7 @@ export function AlertCard({ isLoggedIn, business, name, alerts, summary }) {
         <div className={s.alertRow}><IconBell size={22} stroke={1.8} /><div>아직 등록한 알림이 없어요. 제품 화면에서 종 버튼을 눌러 등록해 보세요.</div></div>
       )}
       <button className={s.alertCta} onClick={() => navigate('/alerts')}>
-        {business ? '알림 관리하기' : '가격 알림 관리하기'}
+        가격 알림 관리하기
       </button>
     </div>
   )

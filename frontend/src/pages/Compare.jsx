@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import styles from '../styles/Compare.module.css'
 import { useAuth } from '../context/AuthContext'
@@ -146,12 +146,22 @@ const PRODUCT_SUBTYPES = {
   '헤어드라이어': ['일반형', '무선형', '전문가용', '대풍량'],
 }
 
+// 비교 칸에 담을 값만 추린다
+const toSlot = (product, category) => ({
+  id: product.id, title: product.title, image: product.image,
+  price: product.price, brand: product.brand, link: product.link,
+  mallName: product.mallName, release: product.release,
+  reviewCount: product.reviewCount, reviewScore: product.reviewScore,
+  category,
+})
+
 export default function Compare() {
   const navigate = useNavigate()
+  const { state } = useLocation()
 
   const { isLoggedIn, token } = useAuth()
 
-  const [list,            setList]            = useState([])
+  const [list,            setList]            = useState(() => (state?.products ?? []).slice(0, MAX_SLOTS).map(p => toSlot(p, state.category ?? null)))   // 제품 상세의 '비교'로 오면 두 제품이 담긴 채 시작
   const [reports,         setReports]         = useState([null, null, null])
   const [loading,         setLoading]         = useState([false, false, false])
   const [thirdSlotOpen,   setThirdSlotOpen]   = useState(false)
@@ -247,13 +257,7 @@ export default function Compare() {
       return
     }
     const updated = [...list]
-    updated[idx] = {
-      id: product.id, title: product.title, image: product.image,
-      price: product.price, brand: product.brand, link: product.link,
-      mallName: product.mallName, release: product.release,
-      reviewCount: product.reviewCount, reviewScore: product.reviewScore,
-      category,
-    }
+    updated[idx] = toSlot(product, category)
     setList([...updated])
   }
 

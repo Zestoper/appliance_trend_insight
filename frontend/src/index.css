@@ -85,19 +85,6 @@
   --text-dim: var(--ink-2);
   --nav-bg: var(--page);
   --nav-border: var(--line);
-
-  --b2b-page: var(--page);
-  --b2b-card: var(--card);
-  --b2b-surface: var(--sunken);
-  --b2b-search: var(--sunken);
-  --b2b-text: var(--ink);
-  --b2b-text2: var(--ink-2);
-  --b2b-text3: var(--ink-3);
-  --b2b-muted: var(--ink-3);
-  --b2b-line: var(--line);
-  --b2b-shadow: none;
-  --b2b-period-active-bg: var(--ink);
-  --b2b-period-active-color: var(--page);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -117,29 +104,6 @@ body {
 @media (max-width: 800px) {
   body { overflow: auto; }
 }
-
-/* B2B PDF 다운로드 버튼 */
-[class*="pdfBtn"] {
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--brand) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
-  border-radius: 8px;
-  color: var(--brand);
-  cursor: pointer;
-  transition: background 0.15s, transform 0.1s;
-  align-self: flex-start;
-  margin-top: 4px;
-}
-[class*="pdfBtn"]:hover {
-  background: color-mix(in srgb, var(--brand) 20%, transparent);
-  transform: translateY(-1px);
-}
-[class*="pdfBtn"] svg { width: 18px; height: 18px; }
 
 @media print {
   body { overflow: visible !important; background: var(--card) !important; color: var(--ink) !important; }

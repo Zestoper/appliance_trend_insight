@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   IconChevronDown, IconClock, IconHeadset, IconMenu2, IconMoon, IconSearch,
-  IconSparkles, IconSun, IconUser, IconX, IconBell, IconLogout, IconShieldCheck, IconBuildingStore, IconReportAnalytics,
+  IconSparkles, IconSun, IconUser, IconX, IconBell, IconLogout, IconShieldCheck,
 } from '@tabler/icons-react'
 import LogoMark from './LogoMark'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
 import { PRODUCT_CATEGORIES, isApplianceQuery } from '../../utils/applianceTerms'
-import { isActiveBusiness } from '../../utils/role'
 import s from '../../styles/SiteHeader.module.css'
 
 // 사이트 공통 헤더 — 모든 화면이 같은 헤더를 쓴다 (메인 포함)
@@ -16,10 +15,6 @@ const SERVICES = [
   { to: '/timing', label: '구매 타이밍', desc: '가격 흐름으로 살 때를 확인', Icon: IconClock },
   { to: '/recommend', label: 'AI 추천', desc: '내 조건에 맞는 제품 추천', Icon: IconSparkles },
   { to: '/chat', label: 'AI 상담원', desc: '가전 구매 · 이용 방법 질문', Icon: IconHeadset },
-]
-const BUSINESS = [
-  { to: '/b2b', label: '비즈니스 홈', desc: '사업자 전용 시장 흐름', Icon: IconBuildingStore },
-  { to: '/b2b/analysis', label: '제품 분석', desc: '제품별 가격 · 검색량 · 후기', Icon: IconReportAnalytics },
 ]
 const ERR = '가전제품 키워드를 입력해주세요 (예: 에어컨, 냉장고)'
 
@@ -82,7 +77,7 @@ export default function Navbar() {
   const { pathname } = useLocation()
   const { isDark, toggle } = useTheme()
   const { isLoggedIn, user, logout } = useAuth()
-  const [drop, setDrop] = useState(null)        // 'cat' | 'svc' | 'biz' | null
+  const [drop, setDrop] = useState(null)        // 'cat' | 'svc' | 'user' | null
   const [searchOpen, setSearchOpen] = useState(false)
   const [panel, setPanel] = useState(false)
   const [acc, setAcc] = useState(null)          // 모바일 펼친 묶음
@@ -91,7 +86,6 @@ export default function Navbar() {
   const ref = useRef(null)
   const lastY = useRef(0)
 
-  const business = isActiveBusiness(user) || user?.role === 'admin'
   const isHome = pathname === '/'
   const name = user?.nickname || user?.company_name || user?.email?.split('@')[0]
 
@@ -157,12 +151,9 @@ export default function Navbar() {
             <Link to="/trend" className={`${s.link} ${on('/trend') ? s.on : ''}`}>트렌드</Link>
             <Link to={alertTo} className={`${s.link} ${on('/alerts') ? s.on : ''}`}>가격 알림</Link>
             <div className={s.item}>
-              <DropBtn drop={drop} setDrop={setDrop} k="svc" label="서비스" active={on('/timing', '/recommend', '/chat', '/b2b')} />
+              <DropBtn drop={drop} setDrop={setDrop} k="svc" label="서비스" active={on('/timing', '/recommend', '/chat')} />
               {drop === 'svc' && (
-                <DropList go={go} groups={[
-                  { items: SERVICES },
-                  ...(business ? [{ title: '사업자 전용', items: BUSINESS }] : []),
-                ]} />
+                <DropList go={go} groups={[{ items: SERVICES }]} />
               )}
             </div>
           </nav>
@@ -185,7 +176,7 @@ export default function Navbar() {
                     onClick={() => setDrop(d => (d === 'user' ? null : 'user'))}>
                     <span className={s.avatar}><IconUser size={16} stroke={1.8} /></span>
                     <span className={s.userName}>{name}</span>
-                    <span className={s.userType}>{isActiveBusiness(user) ? '사업자' : user?.role === 'admin' ? '관리자' : '개인'}</span>
+                    {user?.role === 'admin' && <span className={s.userType}>관리자</span>}
                     <IconChevronDown className={`${s.chev} ${s.desktopOnly}`} size={15} stroke={2} />
                   </button>
                   {drop === 'user' && (
@@ -232,9 +223,6 @@ export default function Navbar() {
           <button className={s.pRow} onClick={() => go(alertTo)}>가격 알림</button>
           {SERVICES.map(({ to, label }) => (
             <button key={to} className={s.pRow} onClick={() => go(to)}>{label}</button>
-          ))}
-          {business && BUSINESS.map(({ to, label }) => (
-            <button key={to} className={s.pRow} onClick={() => go(to)}><span>{label}<span className={s.bizTag}>사업자</span></span></button>
           ))}
           <div className={s.pFoot}>
             {isLoggedIn ? (
