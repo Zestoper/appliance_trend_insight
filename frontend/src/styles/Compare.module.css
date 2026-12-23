@@ -1530,3 +1530,6 @@
   .trayItem { padding: 0 4px; }
   .trayGo { height: 40px; padding: 0 14px; font-size: 13.5px; flex: none; }
 }
+
+/* 가격 종류 (공공기관 계약 가격) */
+.priceKind { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--ink-3); }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API_BASE } from '../../config'
 import styles from '../../styles/ProductSpecs.module.css'
+import { CONTRACT_LABEL, isContract } from '../../utils/priceKind'
 
 export default function SimilarProducts({ product, category, price }) {
   const navigate = useNavigate()
@@ -48,7 +49,7 @@ export default function SimilarProducts({ product, category, price }) {
           </li>
         ))}
       </ul>
-      <p className={styles.source}>같은 품목에서 용량과 가격이 가까운 제품이에요 (용량을 모르면 가격만 봐요) · 비교를 누르면 두 제품을 나란히 볼 수 있어요</p>
+      <p className={styles.source}>{isContract(product) && `가격은 ${CONTRACT_LABEL}이에요 · `}같은 품목에서 용량과 가격이 가까운 제품이에요 (용량을 모르면 가격만 봐요) · 비교를 누르면 두 제품을 나란히 볼 수 있어요</p>
     </section>
   )
 }

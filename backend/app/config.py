@@ -24,6 +24,7 @@ FORECAST_CI_MULTIPLIER = float(os.getenv("FORECAST_CI_MULTIPLIER", "1.5"))
 # 공공데이터 API
 PUBLIC_DATA_API_KEY = os.getenv("PUBLIC_DATA_API_KEY", "")  # data.go.kr 통합 키
 KOSIS_API_KEY       = os.getenv("KOSIS_API_KEY", "")        # 통계청 kosis.kr
+G2B_API_KEY         = os.getenv("G2B_API_KEY", "")          # 조달청 나라장터쇼핑몰 (data.go.kr · 활용신청한 계정의 키)
 KEPCO_API_KEY       = os.getenv("KEPCO_API_KEY", "")        # 한전 bigdata.kepco.co.kr
 
 # Groq

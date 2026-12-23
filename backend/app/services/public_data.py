@@ -754,10 +754,16 @@ async def _refresh_ext_data_once() -> None:
 
 async def ext_data_refresh_loop() -> None:
     """서버 시작 시 1회 즉시 갱신, 이후 24h마다 반복."""
+    from app.services.g2b_shop import refresh_products
     from app.services.price_service import run_once_per_day
     # 가격 수집과 동시에 돌면 메모리가 몰리므로 2분 늦게 시작한다
     await asyncio.sleep(120)
     while True:
         # v5: 품목별 물가지수가 추가되어 배포 당일 한 번 더 채우도록 기록 키를 바꿈
         await run_once_per_day("ext_data:v5", _refresh_ext_data_once)
+        # 조달청 나라장터쇼핑몰 제품 · 사진 (에너지공단 등급을 받은 뒤에 돌아야 효율등급이 붙는다)
+        try:
+            await run_once_per_day("g2b_products:v1", refresh_products)
+        except Exception as e:
+            logger.warning("[PublicData] 조달청 제품 갱신 실패: %s", type(e).__name__)
         await asyncio.sleep(6 * 3600)
