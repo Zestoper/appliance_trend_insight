@@ -447,22 +447,22 @@ async def _collect_daily_prices():
 
     print(f"[snapshot] {today_str} {slot:02d}h 완료")
 
-    # ── 매입 적기 알림 이메일 발송 ───────────────────────────────────────────
-    await _send_buy_signal_emails(today_str)
+    # ── 가격 하락 알림 이메일 발송 ───────────────────────────────────────────
+    await _send_price_drop_emails(today_str)
     return completed
 
 
-async def _send_buy_signal_emails(today_str: str):
+async def _send_price_drop_emails(today_str: str):
     """price_history에서 7일 대비 -5% 이하 카테고리 탐지 → B2B 유저 전체 발송 (하루 1회)."""
     try:
         from app.database import fetchall
-        from app.services.email_service import send_buy_signal_alert
+        from app.services.email_service import send_price_drop_alert
         import json as _j
 
         # 카테고리별 오늘 + 7일 전 비교
         _B2B_CATS = ["에어컨", "냉장고", "세탁기", "건조기", "TV",
                      "공기청정기", "로봇청소기", "식기세척기", "전기밥솥", "전자레인지"]
-        buy_cats: list[dict] = []
+        dropped: list[dict] = []
         for cat in _B2B_CATS:
             rows = await fetchall(
                 "SELECT avg_price FROM price_history WHERE category = %s "
@@ -477,10 +477,10 @@ async def _send_buy_signal_emails(today_str: str):
                 continue
             chg = round((latest_avg - week_avg) / week_avg * 100, 1)
             if chg <= -5:
-                buy_cats.append({"category": cat, "avg_price": latest_avg, "week_change_pct": chg})
+                dropped.append({"category": cat, "avg_price": latest_avg, "week_change_pct": chg})
 
-        if not buy_cats:
-            print("[email] 매입 적기 카테고리 없음 → 알림 생략")
+        if not dropped:
+            print("[email] 가격이 크게 내린 품목 없음 → 알림 생략")
             return
 
         # B2B 활성 유저 조회
@@ -493,17 +493,17 @@ async def _send_buy_signal_emails(today_str: str):
         if not users:
             return
 
-        print(f"[email] 매입 적기 카테고리 {[c['category'] for c in buy_cats]} → {len(users)}명 발송")
+        print(f"[email] 가격 하락 품목 {[c['category'] for c in dropped]} → {len(users)}명 발송")
         import asyncio as _asyncio
         for u in users:
             await _asyncio.to_thread(
-                send_buy_signal_alert,
+                send_price_drop_alert,
                 u["email"],
                 u.get("company_name") or "",
-                buy_cats,
+                dropped,
             )
     except Exception as e:
-        print(f"[email] 매입 알림 처리 실패: {e}")
+        print(f"[email] 가격 하락 알림 처리 실패: {e}")
 
 
 # 백그라운드 수집이 이 이상 메모리를 쓰고 있으면 멈춘다 (Render 무료 512MB — 사용자 요청 몫을 남겨둔다)
