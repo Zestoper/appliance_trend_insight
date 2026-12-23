@@ -153,3 +153,34 @@ async def product_specs(
         del _CACHE[min(_CACHE, key=lambda k: _CACHE[k][0])]
     _CACHE[key] = (time.time(), result)
     return result
+
+
+@router.get("/api/product/similar")
+async def similar_products(
+    title: str = Query(..., min_length=1, max_length=300),
+    price: int = Query(..., gt=0),
+    category: str | None = Query(None, max_length=50),
+    id: str | None = Query(None, max_length=60),
+):
+    """제품 상세의 '비슷한 제품'. 품목을 모르거나 상품 검색이 막히면 빈 목록 — 화면은 그 칸을 숨긴다."""
+    from app.config import CATEGORY_RULES
+    from app.routers.b2b_search_analysis import brand_from_title, detect_category, product_key_for
+    from app.routers.naver import search_products
+    from app.services.similar_products import pick_similar
+
+    model, _ = product_key_for(title)
+    try:
+        if category not in CATEGORY_RULES:      # 화면이 넘긴 값은 "LG 냉장고" 같은 검색어일 수도 있다
+            category = await detect_category(title, category or "", model)
+        if not category:
+            return {"category": None, "items": []}
+        found = await search_products(query=category, page=1, display=60, sort="sim", category=category)
+    except Exception as e:
+        print(f"[similar] 비슷한 제품 조회 실패 '{title[:40]}': {type(e).__name__}: {e}")
+        return {"category": category, "items": []}
+
+    items = pick_similar(
+        found.get("items", []), title, price, model=model, product_id=id,
+        brand_of=lambda it: brand_from_title(it.get("title", "")) or it.get("brand") or None,
+    )
+    return {"category": category, "items": items}
