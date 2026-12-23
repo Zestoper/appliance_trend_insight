@@ -379,7 +379,8 @@ function ProductReport() {
       .then(r => r.json())
       .then(data => {
         // 조달청 제품은 같은 모델일 때만 판매처 가격을 곁들인다
-        const same = !isPublic || (data.title || '').toUpperCase().includes(product.model.toUpperCase())
+        const model = product.model || product.title.split(' ').pop()   // 찜 목록에서 온 제품에는 모델 칸이 없다
+        const same = !isPublic || (data.title || '').toUpperCase().includes(model.toUpperCase())
         if (data.available && same) setBestPrice(data)
       })
       .catch(() => {})
