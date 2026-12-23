@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { API_BASE } from '../config'
 import { useAuth } from '../context/AuthContext'
 import Navbar from '../components/common/Navbar'
-import PriceNotice, { usePriceStatus } from '../components/common/PriceNotice'
+import { usePriceStatus } from '../utils/priceStatus'
 import {
-  AiBanner, AlertCard, AnalysisSteps, CategoryRow, DealCards, HomeFooter, HomeHero, PriceMoves, RisingBox,
+  AiBanner, AlertCard, AnalysisSteps, CategoryRow, DealCards, HomeFooter, HomeHero, RisingBox,
 } from '../components/home/HomeSections'
 import s from '../styles/HomeMain.module.css'
 
@@ -17,14 +17,12 @@ export default function Home() {
   const [deals, setDeals] = useState(null)
   const [dealsLoading, setDealsLoading] = useState(true)
   const [rising, setRising] = useState(null)
-  const [priceMoves, setPriceMoves] = useState(null)
   // 로그인한 사람의 알림 · 요약 (어느 토큰으로 받은 값인지 같이 둬서 로그아웃하면 바로 안 보이게 한다)
   const [mine, setMine] = useState({ token: null, alerts: null, summary: null })
 
   useEffect(() => {
     getJson(`${API_BASE}/api/home/deals?limit=40&per_cat=12`).then(d => { setDeals(d); setDealsLoading(false) })
     getJson(`${API_BASE}/api/home/rising`).then(setRising)
-    getJson(`${API_BASE}/api/home/price-index`).then(setPriceMoves)
   }, [])
 
   useEffect(() => {
@@ -49,10 +47,8 @@ export default function Home() {
       <main>
         <HomeHero popular={popular} trackedProducts={deals?.tracked_products ?? null} />
         <div className={s.wrap}>
-          <div className={s.noticeRow}><PriceNotice /></div>
           <CategoryRow />
           <DealCards deals={deals} loading={dealsLoading} />
-          <PriceMoves data={priceMoves} />
           <section className={`${s.section} ${s.two}`} style={rising?.groups ? undefined : { gridTemplateColumns: 'minmax(0,1fr)' }}>
             <RisingBox rising={rising} />
             <AlertCard

@@ -1,4 +1,4 @@
-/* 가격 기준일 안내 */
+/* 회색 안내 상자 */
 .notice {
   display: flex; align-items: flex-start; gap: 8px;
   margin: 0 0 16px; padding: 12px 16px;

@@ -251,7 +251,6 @@ async def get_best_price(query: str = Query(..., min_length=1), category: str = 
 
     return {
         "available": True,
-        "title":     best.get("title", ""),
         "price":     best["price"],
         "link":      best["link"],
         "mallName":  best.get("mallName", ""),

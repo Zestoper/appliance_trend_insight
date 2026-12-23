@@ -2,13 +2,16 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import styles from '../../styles/TrendBlock.module.css'
 import { API_BASE } from '../../config'
+import { useStoredDay } from '../../utils/priceStatus'
 import { Package } from 'lucide-react'
 import { IconStarFilled } from '@tabler/icons-react'
 
-export default function TrendBlock({ category }) {
+// known: 같은 화면의 목록 상품 — 순위보다 나중에 받은 가격이라 같은 제품이면 목록 가격으로 맞춘다
+export default function TrendBlock({ category, known }) {
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
+  const day = useStoredDay()
 
   useEffect(() => {
     if (!category) return
@@ -26,10 +29,15 @@ export default function TrendBlock({ category }) {
 
   if (!loading && items.length === 0) return null
 
+  const shown = items.map(item => {
+    const same = known?.find(p => p.id === item.id && p.price > 0)
+    return same ? { ...item, price: same.price, priceAt: same.priceAt } : item
+  })
+
   return (
     <div className={styles.wrap}>
       <div className={styles.label}>
-        <span className={styles.labelText}>{category} 인기 TOP 5</span>
+        <span className={styles.labelText}>{category} 인기 TOP 5{day && <small>{day} 가격</small>}</span>
       </div>
 
       <div className={styles.track}>
@@ -37,7 +45,7 @@ export default function TrendBlock({ category }) {
           ? Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className={styles.skelCard} />
             ))
-          : items.map((item, i) => {
+          : shown.map((item, i) => {
               return (
                 <div
                   key={item.id ?? i}

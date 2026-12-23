@@ -20,7 +20,7 @@ const SORT_OPTIONS = [
   { label: '별점순',      api: 'sim',  client: 'score' },
 ]
 
-export default function FilterBar({ products, brandProducts, brandLoading, onBrandOpen, onSearchChange, onFilterChange, onSortChange, hideReviewSort }) {
+export default function FilterBar({ products, brandProducts, brandLoading, onBrandOpen, onSearchChange, onFilterChange, onSortChange }) {
   const [search, setSearch] = useState('')
   // css-skill #1: 평소엔 아이콘만(40px 원), 클릭하면 너비 확장
   const [searchExpanded, setSearchExpanded] = useState(false)
@@ -140,7 +140,7 @@ export default function FilterBar({ products, brandProducts, brandLoading, onBra
           </button>
           {openPanel === 'sort' && (
             <div className={styles.panel}>
-              {SORT_OPTIONS.filter(opt => !(hideReviewSort && opt.client)).map(opt => (
+              {SORT_OPTIONS.map(opt => (
                 <label key={opt.label} className={styles.radioRow}>
                   <input type="radio" className={styles.radio}
                     checked={selectedSort.label === opt.label}

@@ -1,14 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import PriceIndexCard, { usePriceIndex } from '../components/report/PriceIndexCard'
-import { priceDay } from '../utils/priceDay'
 import { HeroSpecs, MonthlyCost, VariantPicker, SpecSections } from '../components/report/ProductSpecs'
 import SimilarProducts from '../components/report/SimilarProducts'
+import { isOlderPrice, priceDay } from '../utils/priceDay'
+import { usePriceStatus, useStoredDay } from '../utils/priceStatus'
 import { useProductSpecs, kindLabel } from '../utils/productSpecs'
 import Navbar from '../components/common/Navbar'
-import PriceNotice, { usePriceStatus } from '../components/common/PriceNotice'
-import { PublicNotice } from '../components/common/SourceTabs'
-import { CONTRACT_LABEL, isContract, shopSearchUrl } from '../utils/priceKind'
 import styles from '../styles/ProductReport.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
@@ -344,15 +341,14 @@ function ProductReport() {
   const product  = state?.product
   const category = state?.category ?? '제품'
   const { data: spec } = useProductSpecs(product)
-  const isPublic = isContract(product)     // 조달청 제품 — 가격이 최저가가 아니라 공공기관 계약 가격이다
 
   const [reportData,    setReportData]    = useState(null)
   const [reportLoading, setReportLoading] = useState(true)
   const [aiData,        setAiData]        = useState(null)
   const [aiLoading,     setAiLoading]     = useState(true)
   const [bestPrice,     setBestPrice]     = useState(null)
-  const priceIndex = usePriceIndex(product, category)
   const alertsPaused = usePriceStatus()?.live === false
+  const lastDay = useStoredDay()
   const [isFav, setIsFav] = useState(() => {
     try {
       const favs = JSON.parse(localStorage.getItem('applens_favs') || '[]')
@@ -377,12 +373,7 @@ function ProductReport() {
     // 네이버·다나와 중 더 싼 가격을 비교해 상단 가격/구매 링크에 반영
     fetch(`${API_BASE}/api/best-price?query=${encodeURIComponent(product.title)}${category ? `&category=${encodeURIComponent(category)}` : ''}${product.price ? `&ref_price=${product.price}` : ''}`)
       .then(r => r.json())
-      .then(data => {
-        // 조달청 제품은 같은 모델일 때만 판매처 가격을 곁들인다
-        const model = product.model || product.title.split(' ').pop()   // 찜 목록에서 온 제품에는 모델 칸이 없다
-        const same = !isPublic || (data.title || '').toUpperCase().includes(model.toUpperCase())
-        if (data.available && same) setBestPrice(data)
-      })
+      .then(data => { if (data.available) setBestPrice(data) })
       .catch(() => {})
   }, [])
 
@@ -416,11 +407,11 @@ function ProductReport() {
   const name           = product.title ?? product.name ?? '제품명 없음'
   // 네이버·다나와 비교 결과가 도착하기 전까지는 목록에서 넘어온 값으로 보여주다가,
   // 비교 결과(더 싼 쪽)가 오면 그걸로 교체한다.
-  // 조달청 제품은 계약 가격을 그대로 두고 판매처 가격은 아래에 따로 보여 준다 (기준이 달라서 바꿔 넣지 않는다)
-  const shopBest        = isPublic ? null : bestPrice
+  // 새 가격을 못 가져오는 동안에는 저장된 두 값 중 더 최근 것을 쓴다 (목록에서 본 가격이 예전 가격으로 바뀌지 않게)
+  const shopBest        = isOlderPrice(bestPrice?.price_at, product.priceAt) ? null : bestPrice
   const effectivePrice  = shopBest?.price ?? product.price
-  const storedDay       = isPublic ? null : priceDay(shopBest ? shopBest.price_at : product.priceAt)   // 저장된 가격이면 그 날짜
-  const effectiveLink   = isPublic ? shopSearchUrl(product) : shopBest?.link ?? product.link
+  const storedDay       = priceDay(shopBest ? shopBest.price_at : product.priceAt) ?? lastDay   // 저장된 가격이면 그 날짜
+  const effectiveLink   = shopBest?.link  ?? product.link
   const effectiveSource = shopBest?.source
     ?? (product.mallName === '다나와 최저가비교' ? '다나와' : product.mallName === '에누리 최저가비교' ? '에누리' : '네이버')
   // 하루 값은 주말에 크게 빠져서 (토요일 17 · 평일 50) 최근 7일 평균을 점수로 쓴다
@@ -432,7 +423,7 @@ function ProductReport() {
       const favs = JSON.parse(localStorage.getItem('applens_favs') || '[]')
       const updated = isFav
         ? favs.filter(f => f.id !== product.id)
-        : [...favs, { id: product.id, title: product.title, image: product.image, price: product.price, priceKind: product.priceKind, category }]
+        : [...favs, { id: product.id, title: product.title, image: product.image, price: product.price, category }]
       localStorage.setItem('applens_favs', JSON.stringify(updated))
       setIsFav(!isFav)
     } catch {}
@@ -498,8 +489,6 @@ function ProductReport() {
           <span className={styles.breadcrumbTail}>{name}</span>
         </div>
 
-        {isPublic ? <PublicNotice /> : <PriceNotice />}
-
         {/* ① 히어로 */}
         <div className={styles.hero}>
           {product.image && (
@@ -539,13 +528,13 @@ function ProductReport() {
             )}
             <div className={styles.heroPriceArea}>
               <p className={styles.heroPriceLabel}>
-                {isPublic ? CONTRACT_LABEL : storedDay ? `${storedDay} 가격` : '현재가'} {effectivePrice > 0 && <span className={styles.priceSource}>· {isPublic ? '일반 판매 가격과 달라요' : `${effectiveSource} 기준 최저가${storedDay ? ' · 지금과 다를 수 있어요' : ''}`}</span>}
+                {storedDay ? `${storedDay} 가격` : '현재가'} {effectivePrice > 0 && <span className={styles.priceSource}>· {effectiveSource} 기준 최저가{storedDay && ' · 지금과 다를 수 있어요'}</span>}
               </p>
               <div className={styles.heroPriceRow}>
                 <p className={styles.heroPrice}>
                   {effectivePrice > 0 ? `${effectivePrice.toLocaleString()}원` : '가격 미정'}
                 </p>
-                {isLoggedIn && effectivePrice > 0 && !isPublic && (
+                {isLoggedIn && effectivePrice > 0 && (
                   <button
                     className={styles.alertBtn}
                     onClick={() => { setAlertOpen(true); setAlertDone(false); setAlertPrice('') }}
@@ -555,19 +544,11 @@ function ProductReport() {
                   </button>
                 )}
               </div>
-              {isPublic && bestPrice && (
-                <p className={styles.shopPrice}>
-                  같은 모델 판매처 최저가 <b>{bestPrice.price.toLocaleString()}원</b>
-                  {priceDay(bestPrice.price_at) && ` · ${priceDay(bestPrice.price_at)} 기준`}
-                </p>
-              )}
             </div>
             <MonthlyCost product={product} category={category} />
             <VariantPicker spec={spec} product={product} category={category} />
           </div>
         </div>
-
-        <PriceIndexCard index={priceIndex} />
 
         <SpecSections spec={spec} release={product.release} />
 
@@ -662,7 +643,7 @@ function ProductReport() {
               onClick={() => effectiveLink && window.open(effectiveLink, '_blank')}
               disabled={!effectiveLink}
             >
-              {isPublic ? '네이버 쇼핑에서 판매 가격 찾기' : `${effectiveSource}에서 ${storedDay ? '지금 가격 보기' : '최저가로 구매하기'}`} <ArrowRight size="1em" />
+              {effectiveSource}에서 {storedDay ? '지금 가격 보기' : '최저가로 구매하기'} <ArrowRight size="1em" />
             </button>
           </div>
         </div>
@@ -675,7 +656,7 @@ function ProductReport() {
           <div className={styles.modalBox} onClick={e => e.stopPropagation()}>
             <button className={styles.modalClose} onClick={() => setAlertOpen(false)}><X size="1em" /></button>
             <p className={styles.modalTitle}><Bell size="1em" /> 가격 알림 설정</p>
-            <p className={styles.modalSub}>현재가: <strong>{effectivePrice.toLocaleString()}원</strong></p>
+            <p className={styles.modalSub}>{storedDay ? `${storedDay} 가격` : '현재가'}: <strong>{effectivePrice.toLocaleString()}원</strong></p>
 
             {!alertDone ? (
               <>

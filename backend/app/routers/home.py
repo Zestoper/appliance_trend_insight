@@ -352,19 +352,6 @@ async def _build_rising() -> dict:
     return out
 
 
-@router.get("/price-index")
-async def home_price_index():
-    """통계청 품목별 물가지수 — 1년 전보다 많이 내린 품목부터. 더 넓은 품목 값(청소기 전체 등)은 뺀다."""
-    from app.services.price_index import ITEM_OF, price_index
-    rows = [r for c in ITEM_OF if (r := await price_index(c)) and not r["is_broader"]]
-    if not rows:
-        return {"items": []}
-    newest = max(r["ym"] for r in rows)
-    rows = sorted((r for r in rows if r["ym"] == newest), key=lambda r: r["yoy_pct"])
-    return {"items": [{"name": r["category"], "yoy_pct": r["yoy_pct"], "level": r["level"]} for r in rows],
-            "source": rows[0]["source"]}
-
-
 @router.get("/rising")
 async def home_rising():
     global _rising_mem

@@ -4,6 +4,7 @@ import Navbar from '../components/common/Navbar'
 import styles from '../styles/Chat.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
+import { useStoredDay } from '../utils/priceStatus'
 import { ArrowRight } from 'lucide-react'
 import { IconHeadset } from '@tabler/icons-react'
 
@@ -50,6 +51,7 @@ function renderMarkdown(text) {
 
 // 답변에 나온 제품 카드 — 사진 · 어떤 제품인지 한 줄 · 가격 · 누르면 제품 화면으로
 function ProductCards({ products, onOpen }) {
+  const day = useStoredDay()
   if (!products?.length) return null
   return (
     <div className={styles.cards}>
@@ -70,6 +72,7 @@ function ProductCards({ products, onOpen }) {
           </span>
         </button>
       ))}
+      {day && <p className={styles.cardsBasis}>가격은 {day} 기준이에요</p>}
     </div>
   )
 }

@@ -356,19 +356,11 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
             if launch_price and launch_price > cur_min else None
         )
 
-        from app.services.price_index import price_index
-        try:
-            index = await price_index(detected_cat)
-        except Exception as e:
-            logger.warning("물가지수 조회 실패 [%s]: %s", detected_cat, e)
-            index = None
-
         return {
             "data":            data,
             "search_data":     search_data,
             "tracked_product": tracked_product,
             "price_at":        price_at,
-            "price_index":     index,
             "analysis": {
                 "cur_min":          cur_min,
                 "hist_avg":         hist_avg,

@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
-import PriceNotice from '../components/common/PriceNotice'
 import styles from '../styles/Timing.module.css'
 import { API_BASE } from '../config'
-import PriceIndexCard from '../components/report/PriceIndexCard'
-import { priceDay } from '../utils/priceDay'
+import { priceBasis, priceDay } from '../utils/priceDay'
 import { ArrowLeft, ArrowRight, Diamond } from 'lucide-react'
 import { IconDatabase, IconPhoto } from '@tabler/icons-react'
 
@@ -338,7 +336,7 @@ function PriceLineChart({ gridData, maxP, minP, avgP, launchPrice, xLabels, chan
   )
 }
 
-function PriceChart({ data, launchPrice, launchDiscPct }) {
+function PriceChart({ data, launchPrice, launchDiscPct, day }) {
   const actual = (data || []).filter(d => d.price > 0)
   if (actual.length < 2) {
     const curPrice = actual[0]?.price
@@ -363,7 +361,7 @@ function PriceChart({ data, launchPrice, launchDiscPct }) {
         {curPrice && (
           <p style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: 'var(--text)', letterSpacing: '-0.5px' }}>
             {curPrice.toLocaleString()}원
-            <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--text-muted)', marginLeft: '8px' }}>현재가</span>
+            <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--text-muted)', marginLeft: '8px' }}>{day ? `${day} 가격` : '현재가'}</span>
           </p>
         )}
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.6 }}>
@@ -515,7 +513,7 @@ function DropDeals({ onPick }) {
   return (
     <section className={styles.deals}>
       <div className={styles.dealsHead}>
-        <h2>지금 가격이 내려간 제품</h2>
+        <h2>{priceDay(data.updated_at) ? '가격이 내렸던 제품' : '지금 가격이 내려간 제품'}</h2>
         <span>30일 평균 대비 · 누르면 바로 분석해요</span>
       </div>
       <div className={styles.dealGrid}>
@@ -635,11 +633,9 @@ export default function Timing() {
           <h1 className={styles.title}>지금 사야 할까요?</h1>
           <p className={styles.subtitle}>
             브랜드나 제품명으로 검색해 원하는 제품을 고르면<br />
-            통계청 품목 가격과 30일 가격 이력으로 살 때인지 알려드려요.
+            30일 가격 이력으로 지금이 구매 적기인지 알려드려요.
           </p>
         </div>
-
-        <PriceNotice />
 
         {/* 검색창 */}
         {!loading && (
@@ -731,7 +727,7 @@ export default function Timing() {
                     <p className={styles.productCardName}>{product.title}</p>
                     <div>
                       <p className={styles.productCardPrice}>{product.price.toLocaleString()}원</p>
-                      <p className={styles.productCardMall}>{product.mallName}</p>
+                      <p className={styles.productCardMall}>{[product.mallName, priceBasis(product)].filter(Boolean).join(' · ')}</p>
                     </div>
                   </button>
                 ))}
@@ -822,8 +818,6 @@ export default function Timing() {
               </div>
             </div>
 
-            <PriceIndexCard index={result.price_index} />
-
             {/* 가격 차트 */}
             <div className={styles.chartCard}>
               <p className={styles.chartTitle}>
@@ -834,9 +828,9 @@ export default function Timing() {
                   </span>
                 )}
               </p>
-              <PriceChart data={result.data} launchPrice={analysis.launch_price} launchDiscPct={analysis.launch_disc_pct} />
+              <PriceChart data={result.data} launchPrice={analysis.launch_price} launchDiscPct={analysis.launch_disc_pct} day={priceDay(result.price_at)} />
               <p className={styles.chartNote}>
-                30일 중 최저가 기록일: {analysis.low_day} &nbsp;·&nbsp; {priceDay(result.price_at) ? `${priceDay(result.price_at)} 가격` : '현재 최저가'}: {analysis.cur_min?.toLocaleString()}원
+                역대 최저가 기록일: {analysis.low_day} &nbsp;·&nbsp; {priceDay(result.price_at) ? `${priceDay(result.price_at)} 가격` : '현재 최저가'}: {analysis.cur_min?.toLocaleString()}원
               </p>
             </div>
 

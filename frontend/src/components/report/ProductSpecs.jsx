@@ -1,9 +1,10 @@
 // 단일 제품 화면의 분류 · 세부 정보 · 색상/용량 · 핵심 포인트 (2026-12)
-// 값은 /api/product/specs(에누리 상품 정보 · 조달청 등록 정보)에서 온 것만 쓴다 — 없는 칸은 그리지 않는다.
+// 값은 /api/product/specs(에누리 상품 정보)에서 온 것만 쓴다 — 없는 칸은 그리지 않는다.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API_BASE } from '../../config'
 import styles from '../../styles/ProductSpecs.module.css'
+import { useStoredDay } from '../../utils/priceStatus'
 import { kindLabel, releaseLabel, swatchColor } from '../../utils/productSpecs'
 
 // 이름 아래: 분류 태그 + 용량 · 등록 연도 · 에너지 효율 칸
@@ -69,6 +70,7 @@ function Swatch({ name }) {
 // 색상: 같은 용량의 다른 색 모델 / 같은 시리즈 다른 모델: 용량 · 구성이 다른 모델 — 누르면 그 제품 화면으로
 export function VariantPicker({ spec, product, category }) {
   const navigate = useNavigate()
+  const day = useStoredDay()
   const colors = spec?.specs?.colors || []
   const finish = spec?.specs?.finish
   const cap = spec?.specs?.capacity
@@ -136,6 +138,7 @@ export function VariantPicker({ spec, product, category }) {
           </div>
         </details>
       )}
+      {day && colorOpts.length + others.length > 0 && <p className={styles.variantsHint}>가격은 {day} 기준이에요</p>}
     </div>
   )
 }
@@ -200,11 +203,7 @@ export function SpecSections({ spec, release }) {
               </tbody>
             </table>
           </div>
-          <p className={styles.source}>
-            {spec?.source === 'g2b'
-              ? '조달청 나라장터쇼핑몰 등록 정보 기준 · 에너지 효율은 조달청 인증 정보와 에너지공단 자료예요'
-              : '에누리 상품 정보 기준 · 등록 연도는 에누리에 상품이 처음 올라온 때예요'}
-          </p>
+          <p className={styles.source}>에누리 상품 정보 기준 · 등록 연도는 에누리에 상품이 처음 올라온 때예요</p>
         </section>
       )}
     </>

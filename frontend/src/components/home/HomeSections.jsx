@@ -355,36 +355,6 @@ export function DealCards({ deals, loading }) {
   )
 }
 
-/* ── 품목별 가격 흐름 (통계청) ───────────────────────────────── */
-export function PriceMoves({ data }) {
-  const navigate = useNavigate()
-  const items = data?.items ?? []
-  if (items.length < 3) return null
-  const text = p => (p === 0 ? '변화 없음' : `${Math.abs(p)}% ${p > 0 ? '올랐어요' : '내렸어요'}`)
-  return (
-    <section className={s.section}>
-      <div className={s.sh}>
-        <h2>품목별 가격 흐름<small>1년 전 대비</small>
-          <Info label="계산 기준">
-            매달 발표되는 소비자물가지수의 가전 품목 값을 1년 전과 비교해요. 품목 전체의 평균 변화라서 모델마다 다를 수 있어요.
-          </Info>
-        </h2>
-      </div>
-      <ul className={s.moves}>
-        {items.map(it => (
-          <li key={it.name}>
-            <button onClick={() => navigate(`/products/${encodeURIComponent(it.name)}`)}>
-              <span>{it.name}</span>
-              <b className={it.yoy_pct < 0 ? s.moveDown : undefined}>{text(it.yoy_pct)}</b>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className={s.src}><IconDatabase size={15} stroke={1.8} />{data.source}</p>
-    </section>
-  )
-}
-
 /* ── 검색량 급상승 ─────────────────────────────────────────── */
 function Move({ change }) {
   if (change === 'new') return <span className={`${s.mv} ${s.mvNew}`}>NEW</span>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import styles from '../styles/Trend.module.css'
 import { API_BASE } from '../config'
+import { useStoredDay } from '../utils/priceStatus'
 import { IconPhoto, IconStarFilled } from '@tabler/icons-react'
 
 const CATEGORIES = [
@@ -96,6 +97,7 @@ function RankRow({ item, rank, onClick }) {
 
 export default function Trend() {
   const navigate = useNavigate()
+  const day = useStoredDay()
   const [cache, setCache] = useState({})
   const [active, setActive] = useState('전체')
   const [loading, setLoading] = useState(true)
@@ -144,7 +146,7 @@ export default function Trend() {
 
         <div className={styles.header}>
           <h1 className={styles.title}>트렌드 TOP 10</h1>
-          <p className={styles.subtitle}>네이버 데이터랩 검색 관심도와 실사용 후기를 함께 본 순위예요</p>
+          <p className={styles.subtitle}>네이버 데이터랩 검색 관심도와 실사용 후기를 함께 본 순위예요{day && ` · 가격은 ${day} 기준이에요`}</p>
         </div>
 
         <div className={styles.filters}>
