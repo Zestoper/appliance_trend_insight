@@ -201,7 +201,7 @@ export function SpecSections({ spec, release }) {
             </table>
           </div>
           <p className={styles.source}>
-            {spec.source === 'g2b'
+            {spec?.source === 'g2b'
               ? '조달청 나라장터쇼핑몰 등록 정보 기준 · 에너지 효율은 조달청 인증 정보와 에너지공단 자료예요'
               : '에누리 상품 정보 기준 · 등록 연도는 에누리에 상품이 처음 올라온 때예요'}
           </p>

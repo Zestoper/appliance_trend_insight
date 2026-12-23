@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider } from './context/AuthContext'
+import ErrorScreen from './components/common/ErrorScreen'
 import Home from './pages/Home'
 import NotFound from './pages/NotFound'
 import Login from './pages/Login'
@@ -27,6 +28,7 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <BrowserRouter>
+          <ErrorScreen>
           <Routes>
             <Route path="/"                  element={<Home />} />
             <Route path="/home"              element={<Home />} />
@@ -54,6 +56,7 @@ export default function App() {
             <Route path="/account-deletion"  element={<AccountDeletion />} />
             <Route path="*"                  element={<NotFound />} />
           </Routes>
+          </ErrorScreen>
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>
