@@ -161,6 +161,8 @@ async def similar_products(
     price: int = Query(..., gt=0),
     category: str | None = Query(None, max_length=50),
     id: str | None = Query(None, max_length=60),
+    capacity: str | None = Query(None, max_length=30),
+    kind: str | None = Query(None, max_length=40),
 ):
     """제품 상세의 '비슷한 제품'. 품목을 모르거나 상품 검색이 막히면 빈 목록 — 화면은 그 칸을 숨긴다."""
     from app.config import CATEGORY_RULES
@@ -180,7 +182,7 @@ async def similar_products(
         return {"category": category, "items": []}
 
     items = pick_similar(
-        found.get("items", []), title, price, model=model, product_id=id,
+        found.get("items", []), title, price, model=model, product_id=id, capacity=capacity, kind=kind,
         brand_of=lambda it: brand_from_title(it.get("title", "")) or it.get("brand") or None,
     )
     return {"category": category, "items": items}

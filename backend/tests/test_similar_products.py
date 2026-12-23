@@ -59,13 +59,39 @@ def test_self_same_model_and_duplicates_removed():
     assert ids(got) == ["a"]
 
 
+def fridge(id, title, price, capacity, kind="양문형냉장고"):
+    return {**item(id, title, price), "specs": {"kind": kind, "capacity": capacity}}
+
+
+FRIDGES = [      # 실제 사이트에서 640L가 870L의 맨 위에 나왔던 상황 (이름에 용량이 없다)
+    fridge("me", "LG전자 디오스 오브제컬렉션 T875MEE111", 2_205_290, "870L"),
+    fridge("640", "삼성전자 비스포크 키친핏 Max RM70F63R2A", 2_150_760, "640L"),
+    fridge("905", "삼성전자 비스포크 RM70F90R1ZD", 1_697_160, "905L"),
+    fridge("846", "삼성전자 비스포크 RS84DB5602CW", 1_656_790, "846L"),
+    fridge("kimchi", "삼성전자 비스포크 김치플러스 RQ58A", 2_180_000, "870L", "김치냉장고"),
+    fridge("lg", "LG전자 디오스 AI 오브제컬렉션 H876GBB111", 2_550_180, "870L"),
+]
+
+
+def test_capacity_from_specs():
+    got = pick_similar(FRIDGES, FRIDGES[0]["title"], 2_179_390, brand, model="T875MEE111")
+    assert ids(got) == ["846", "905", "lg", "kimchi"]
+
+
+def test_capacity_given_by_page_when_product_not_in_list():
+    got = pick_similar(FRIDGES[1:], FRIDGES[0]["title"], 2_179_390, brand, model="T875MEE111",
+                       capacity="870L", kind="양문형냉장고")
+    assert ids(got) == ["846", "905", "lg", "kimchi"]
+
+
 def test_at_most_five():
     items = [item(str(i), f"위닉스 공기청정기 {i}호", 500_000 + i) for i in range(9)]
     assert ids(pick_similar(items, "삼성 공기청정기", 500_000, brand)) == ["0", "1", "2", "3", "4"]
 
 
 def call(**kw):
-    return asyncio.run(similar_products(**{"title": "삼성전자 냉장고 615L", "price": 2_000_000, "category": None, "id": None, **kw}))
+    return asyncio.run(similar_products(**{"title": "삼성전자 냉장고 615L", "price": 2_000_000, "category": None, "id": None,
+                                             "capacity": None, "kind": None, **kw}))
 
 
 def test_api_searches_by_category(monkeypatch):

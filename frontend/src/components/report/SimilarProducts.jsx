@@ -14,6 +14,8 @@ export default function SimilarProducts({ product, category, price }) {
     const params = new URLSearchParams({ title: product.title, price })
     if (category && category !== '제품') params.set('category', category)
     if (product.id) params.set('id', product.id)
+    if (product.specs?.capacity) params.set('capacity', product.specs.capacity)
+    if (product.specs?.kind) params.set('kind', product.specs.kind)
     fetch(`${API_BASE}/api/product/similar?${params}`)
       .then(r => (r.ok ? r.json() : null))
       .then(d => { if (alive) setData(d) })
@@ -36,14 +38,17 @@ export default function SimilarProducts({ product, category, price }) {
               {p.image ? <img src={p.image} alt="" loading="lazy" className={styles.similarImg} /> : <span className={styles.similarImg} />}
               <span className={styles.similarText}>
                 <span className={styles.similarName}>{p.title}</span>
-                <span className={styles.similarPrice}>{p.price.toLocaleString()}원</span>
+                <span className={styles.similarPrice}>
+                  {p.price.toLocaleString()}원
+                  {p.specs?.capacity && <small>{p.specs.capacity}</small>}
+                </span>
               </span>
             </button>
             <button className={styles.similarCompare} onClick={() => compare(p)} aria-label={`${p.title} 제품과 비교하기`}>비교</button>
           </li>
         ))}
       </ul>
-      <p className={styles.source}>같은 품목에서 크기와 가격이 가까운 제품이에요 · 비교를 누르면 두 제품을 나란히 볼 수 있어요</p>
+      <p className={styles.source}>같은 품목에서 용량과 가격이 가까운 제품이에요 (용량을 모르면 가격만 봐요) · 비교를 누르면 두 제품을 나란히 볼 수 있어요</p>
     </section>
   )
 }
