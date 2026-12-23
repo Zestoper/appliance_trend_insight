@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { API_BASE } from '../config'
 import { useAuth } from '../context/AuthContext'
 import Navbar from '../components/common/Navbar'
+import { usePriceStatus } from '../utils/priceStatus'
 import {
   AiBanner, AlertCard, AnalysisSteps, CategoryRow, DealCards, HomeFooter, HomeHero, RisingBox,
 } from '../components/home/HomeSections'
@@ -12,6 +13,7 @@ const getJson = (url, opts) => fetch(url, opts).then(r => (r.ok ? r.json() : nul
 
 export default function Home() {
   const { isLoggedIn, token, user } = useAuth()
+  const paused = usePriceStatus()?.live === false
   const [deals, setDeals] = useState(null)
   const [dealsLoading, setDealsLoading] = useState(true)
   const [rising, setRising] = useState(null)
@@ -54,6 +56,7 @@ export default function Home() {
               name={summary?.display_name || user?.nickname}
               alerts={myAlerts}
               summary={summary}
+              paused={paused}
             />
           </section>
           <AnalysisSteps />

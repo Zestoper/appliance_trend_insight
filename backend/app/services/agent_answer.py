@@ -181,7 +181,7 @@ def data_to_text(data: dict) -> str:
     from app.services.market_answer import stats_for_llm
     parts = []
     if data.get("products"):
-        head = "[상품 데이터] (오늘 기준 실제 판매 중인 제품"
+        head = "[상품 데이터] (실제 판매 제품 · 가격은 저장된 값이라 지금과 다를 수 있음"
         head += " · 조건에 맞는 게 없어 가장 가까운 가격대)" if data.get("nearest") else ")"
         parts.append(head + "\n" + "\n".join(_product_line(p) for p in data["products"]))
     if data.get("market"):
@@ -289,7 +289,7 @@ async def answer_agent(query: str, base: QueryConditions, rag,
         "h": cond.household, "s": cond.extras.get("sort"),
         "shown": (context or {}).get("shown_titles", [])[-3:],
     }, ensure_ascii=False, sort_keys=True)
-    cache_key = "chat:v6:agent:" + hashlib.md5(key_src.encode("utf-8")).hexdigest()
+    cache_key = "chat:v8:agent:" + hashlib.md5(key_src.encode("utf-8")).hexdigest()
     cached = await _cache_get(cache_key)
     if cached and _cacheable(cached.get("report")):
         return {**cached, "answered_by": "cache", "_cond": cond}

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import styles from '../styles/Timing.module.css'
 import { API_BASE } from '../config'
+import { priceBasis, priceDay } from '../utils/priceDay'
 import { ArrowLeft, ArrowRight, Diamond } from 'lucide-react'
 import { IconDatabase, IconPhoto } from '@tabler/icons-react'
 
@@ -161,7 +162,7 @@ function LineChart({ values, gradId, stroke, yLabels, xLabels, refLines = [], ma
   )
 }
 
-function ScoreSparkline({ data, color, curMin }) {
+function ScoreSparkline({ data, color, curMin, day }) {
   const dotColor = { green: 'var(--verdict-best)', blue: 'var(--verdict-good)', yellow: 'var(--warn)', red: 'var(--verdict-wait)' }[color] || 'var(--brand)'
   const prices = data && data.length >= 2 ? data.map(d => d.price) : null
 
@@ -172,7 +173,7 @@ function ScoreSparkline({ data, color, curMin }) {
         <span style={{ fontSize: '26px', fontWeight: 900, color: dotColor }}>
           {curMin.toLocaleString()}원
         </span>
-        <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginLeft: '8px' }}>현재가</span>
+        <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginLeft: '8px' }}>{day ? `${day} 가격` : '현재가'}</span>
       </div>
 
       {/* 스파크라인 */}
@@ -335,7 +336,7 @@ function PriceLineChart({ gridData, maxP, minP, avgP, launchPrice, xLabels, chan
   )
 }
 
-function PriceChart({ data, launchPrice, launchDiscPct }) {
+function PriceChart({ data, launchPrice, launchDiscPct, day }) {
   const actual = (data || []).filter(d => d.price > 0)
   if (actual.length < 2) {
     const curPrice = actual[0]?.price
@@ -360,7 +361,7 @@ function PriceChart({ data, launchPrice, launchDiscPct }) {
         {curPrice && (
           <p style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: 'var(--text)', letterSpacing: '-0.5px' }}>
             {curPrice.toLocaleString()}원
-            <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--text-muted)', marginLeft: '8px' }}>현재가</span>
+            <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--text-muted)', marginLeft: '8px' }}>{day ? `${day} 가격` : '현재가'}</span>
           </p>
         )}
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.6 }}>
@@ -512,7 +513,7 @@ function DropDeals({ onPick }) {
   return (
     <section className={styles.deals}>
       <div className={styles.dealsHead}>
-        <h2>지금 가격이 내려간 제품</h2>
+        <h2>{priceDay(data.updated_at) ? '가격이 내렸던 제품' : '지금 가격이 내려간 제품'}</h2>
         <span>30일 평균 대비 · 누르면 바로 분석해요</span>
       </div>
       <div className={styles.dealGrid}>
@@ -726,7 +727,7 @@ export default function Timing() {
                     <p className={styles.productCardName}>{product.title}</p>
                     <div>
                       <p className={styles.productCardPrice}>{product.price.toLocaleString()}원</p>
-                      <p className={styles.productCardMall}>{product.mallName}</p>
+                      <p className={styles.productCardMall}>{[product.mallName, priceBasis(product)].filter(Boolean).join(' · ')}</p>
                     </div>
                   </button>
                 ))}
@@ -787,7 +788,7 @@ export default function Timing() {
                   <p className={styles.trackedTitle}>{result.tracked_product.title}</p>
                   <p className={styles.trackedPrice}>
                     {result.tracked_product.price?.toLocaleString()}원
-                    <span className={styles.trackedMall}> · {result.tracked_product.mallName}</span>
+                    <span className={styles.trackedMall}> · {[result.tracked_product.mallName, priceDay(result.price_at) && `${priceDay(result.price_at)} 기준`].filter(Boolean).join(' · ')}</span>
                   </p>
                 </div>
               </a>
@@ -805,6 +806,7 @@ export default function Timing() {
               </div>
               <div className={styles.scoreRight}>
                 <ScoreSparkline
+                  day={priceDay(result.price_at)}
                   data={result.data}
                   color={analysis.color}
                   curMin={analysis.cur_min}
@@ -826,9 +828,9 @@ export default function Timing() {
                   </span>
                 )}
               </p>
-              <PriceChart data={result.data} launchPrice={analysis.launch_price} launchDiscPct={analysis.launch_disc_pct} />
+              <PriceChart data={result.data} launchPrice={analysis.launch_price} launchDiscPct={analysis.launch_disc_pct} day={priceDay(result.price_at)} />
               <p className={styles.chartNote}>
-                역대 최저가 기록일: {analysis.low_day} &nbsp;·&nbsp; 현재 최저가: {analysis.cur_min?.toLocaleString()}원
+                역대 최저가 기록일: {analysis.low_day} &nbsp;·&nbsp; {priceDay(result.price_at) ? `${priceDay(result.price_at)} 가격` : '현재 최저가'}: {analysis.cur_min?.toLocaleString()}원
               </p>
             </div>
 

@@ -4,6 +4,7 @@ import Navbar from '../components/common/Navbar'
 import styles from '../styles/Recommend.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
+import { priceBasis } from '../utils/priceDay'
 import { ArrowLeft, ArrowRight, Lock, Medal, Star } from 'lucide-react'
 
 const CATEGORIES = [
@@ -292,6 +293,7 @@ export default function Recommend() {
                     <p className={styles.cardTitle}>{item.title}</p>
                     <p className={styles.cardPrice}>
                       {item.price > 0 ? `${item.price.toLocaleString()}원` : '가격 미정'}
+                      {priceBasis(item) && <small className={styles.priceBasis}>{priceBasis(item)}</small>}
                     </p>
                     {item.reviewScore > 0 && (
                       <p className={styles.cardReview}>

@@ -16,6 +16,8 @@ import time
 
 import httpx
 
+from app.services.live_price import live_fetch_on
+
 ENURI_PREFIX = "enuri:"
 ENURI_MALL_NAME = "에누리 최저가비교"
 
@@ -78,6 +80,8 @@ def is_enuri_id(pid: str | None) -> bool:
 
 
 def enuri_blocked() -> bool:
+    if not live_fetch_on():
+        return True
     return time.time() - _blocked_at < _BLOCK_TTL
 
 

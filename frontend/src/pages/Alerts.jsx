@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { IconBell, IconBellRinging, IconPhoto, IconTrash } from '@tabler/icons-react'
 import Navbar from '../components/common/Navbar'
+import Notice from '../components/common/Notice'
+import { usePriceStatus, useStoredDay } from '../utils/priceStatus'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
 import s from '../styles/Alerts.module.css'
@@ -19,6 +21,8 @@ export default function Alerts() {
   const { isLoggedIn, token } = useAuth()
   const [data, setData] = useState({ token: null, alerts: null, summary: null, error: false })
   const [deleting, setDeleting] = useState({})
+  const paused = usePriceStatus()?.live === false
+  const lastDay = useStoredDay()
 
   useEffect(() => {
     if (!isLoggedIn || !token) return
@@ -67,6 +71,10 @@ export default function Alerts() {
           )}
         </header>
 
+        {paused && (
+          <Notice>새 가격을 받지 못하고 있어서 알림은 잠시 쉬어요.{lastDay && <> 마지막으로 가격을 받은 날은 <b>{lastDay}</b>이에요.</>}</Notice>
+        )}
+
         {!isLoggedIn ? (
           <div className={s.box}>
             <IconBell size={32} stroke={1.5} />
@@ -98,7 +106,7 @@ export default function Alerts() {
                     <button className={s.name} onClick={() => open(a)}>{a.product_name}</button>
                     <div className={s.prices}>
                       {a.target_price ? <span>목표가 <b>{won(a.target_price)}</b></span> : null}
-                      <span>지금 최저가 <b>{a.min_price != null ? won(a.min_price) : '확인 중'}</b></span>
+                      <span>{paused && lastDay ? `${lastDay} 최저가` : '지금 최저가'} <b>{a.min_price != null ? won(a.min_price) : '확인 중'}</b></span>
                     </div>
                     <div className={s.meta}>
                       {reached

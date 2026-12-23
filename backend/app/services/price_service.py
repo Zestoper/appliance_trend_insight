@@ -84,6 +84,9 @@ def parse_danawa_meta(html: str) -> dict:
 
 async def _danawa_fetch_product_meta(pcode: str) -> dict:
     """Danawa 제품 페이지에서 출시가(권장소비자가) · 등록월 · 제조사를 스크래핑."""
+    from app.services.danawa_search import danawa_blocked
+    if danawa_blocked("info"):
+        return {"launch_price": None, "release_date": None, "maker": None, "lowest_price": None}
     url = f"https://prod.danawa.com/info/?pcode={pcode}"
     try:
         async with httpx.AsyncClient(timeout=6.0) as client:
@@ -285,11 +288,19 @@ async def _collect_daily_prices():
     done_today: set[str] = set()   # 카테고리 단계에서 이미 오늘 가격을 저장한 제품 (아래 제품 단계에서 다시 검색하지 않음)
     completed = True
 
-    for cat in CATEGORY_RULES:
+    from app.services.live_price import live_fetch_on
+    live = live_fetch_on()
+    if not live:
+        print("[snapshot]   상품 가격 가져오기가 꺼져 있어 가격 수집은 건너뜀")
+
+    for cat in CATEGORY_RULES if live else []:
         try:
             products_data = await search_products(
                 query=cat, page=1, display=100, sort="sim", category=cat
             )
+            if products_data.get("stale"):   # 예전에 저장한 가격을 오늘 가격으로 쌓으면 이력이 거짓으로 평평해진다
+                print(f"[snapshot]   {cat}: 실시간 가격을 못 받아 오늘 기록은 건너뜀")
+                continue
             items = products_data.get("items", [])
             cat_min = CATEGORY_RULES[cat].get("min_price", 0)
             valid_items = [
@@ -384,7 +395,7 @@ async def _collect_daily_prices():
     # 사용자가 최근 7일 안에 구매 타이밍 화면에서 본 제품만 (최대 100개) — services/tracking.py 참고
     try:
         from app.services.tracking import recent_products
-        tracked = await recent_products()
+        tracked = await recent_products() if live else []
     except Exception as e:
         print(f"[snapshot]   추적 목록 조회 실패 → 제품 수집 생략: {e}")
         tracked = []
@@ -399,6 +410,8 @@ async def _collect_daily_prices():
         pname = row["product_name"] or ""
         try:
             res = await search_products(query=pname, page=1, display=20, sort="sim")
+            if res.get("stale"):
+                continue
             items = res.get("items", [])
             match = next((it for it in items if str(it["id"]) == pid), None)
             if not match:

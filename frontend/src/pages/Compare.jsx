@@ -5,10 +5,13 @@ import styles from '../styles/Compare.module.css'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../config'
 import { fetchProductSpecs, kindLabel, releaseLabel, capacityNum, energyNum } from '../utils/productSpecs'
+import { priceBasis, priceDay } from '../utils/priceDay'
+import { usePriceStatus, useStoredDay } from '../utils/priceStatus'
 import { Bell, Lock, MessageCircle, Sparkles, TriangleAlert, X } from 'lucide-react'
 
 // ── 비교 머리: 제품 카드 (스크롤해도 위에 붙어 있음) ─────────────
 function HeadCard({ product, spec, isCheapest, onRemove, onReport }) {
+  const basis = priceBasis(product, useStoredDay())
   const kind = kindLabel(spec?.specs?.kind)
   const meta = [product.brand || spec?.brand, kind, spec?.specs?.capacity].filter(Boolean).join(' · ')
   return (
@@ -22,7 +25,10 @@ function HeadCard({ product, spec, isCheapest, onRemove, onReport }) {
       </div>
       {meta && <p className={styles.headMeta}>{meta}</p>}
       <p className={styles.headName}>{product.title}</p>
-      <p className={styles.headPrice}>{product.price > 0 ? `${product.price.toLocaleString()}원` : '가격 미정'}</p>
+      <p className={styles.headPrice}>
+        {product.price > 0 ? `${product.price.toLocaleString()}원` : '가격 미정'}
+        {basis && <small className={styles.priceBasis}>{basis}</small>}
+      </p>
       <button className={styles.headBtn} onClick={onReport}>제품 보기</button>
     </div>
   )
@@ -150,7 +156,7 @@ const PRODUCT_SUBTYPES = {
 const toSlot = (product, category) => ({
   id: product.id, title: product.title, image: product.image,
   price: product.price, brand: product.brand, link: product.link,
-  mallName: product.mallName, release: product.release,
+  mallName: product.mallName, release: product.release, priceAt: product.priceAt,
   reviewCount: product.reviewCount, reviewScore: product.reviewScore,
   category,
 })
@@ -160,6 +166,8 @@ export default function Compare() {
   const { state } = useLocation()
 
   const { isLoggedIn, token } = useAuth()
+  const alertsPaused = usePriceStatus()?.live === false
+  const lastDay = useStoredDay()
 
   const [list,            setList]            = useState(() => (state?.products ?? []).slice(0, MAX_SLOTS).map(p => toSlot(p, state.category ?? null)))   // 제품 상세의 '비교'로 오면 두 제품이 담긴 채 시작
   const [reports,         setReports]         = useState([null, null, null])
@@ -302,8 +310,9 @@ export default function Compare() {
   const names    = list.map((p, i) => sp[i]?.model || p?.brand || `제품 ${i + 1}`)
   const specLoading = list.some(p => p && specs[p.id] === 'loading')
 
+  const storedDays = [...new Set(list.map(p => priceDay(p?.priceAt) ?? lastDay).filter(Boolean))]
   const priceRows = [
-    { label: '지금 최저가', vals: prices, best: cheapest, bestLabel: '가장 저렴', fmt: v => `${v.toLocaleString()}원` },
+    { label: storedDays.length ? `최저가 (${storedDays.join(' · ')} 기준)` : '지금 최저가', vals: prices, best: cheapest, bestLabel: '가장 저렴', fmt: v => `${v.toLocaleString()}원` },
     { label: '가장 싼 것과 차이', vals: prices.map(v => (v && prices.filter(Boolean).length >= 2 ? v - minPrice : null)),
       fmt: v => (v === 0 ? '기준' : `+${v.toLocaleString()}원`) },
   ]
@@ -359,7 +368,7 @@ export default function Compare() {
     }
     setAlertBusy(false)
     const parts = []
-    if (ok) parts.push(`${ok}개 등록했어요 · 지금 가격보다 내려가면 알려 드려요`)
+    if (ok) parts.push(`${ok}개 등록했어요 · ${alertsPaused ? '새 가격이 다시 들어오면 그때부터 알려 드려요' : '지금 가격보다 내려가면 알려 드려요'}`)
     if (dup) parts.push(`${dup}개는 이미 등록되어 있어요`)
     if (fail) parts.push(fail)
     setAlertMsg(parts.join(' · '))
@@ -487,7 +496,10 @@ export default function Compare() {
                           <span className={styles.pickInfo}>
                             <span className={styles.pickMeta}>{[p.brand, p.mallName].filter(Boolean).join(' · ')}</span>
                             <span className={styles.pickName}>{p.title}</span>
-                            <span className={styles.pickPrice}>{p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}</span>
+                            <span className={styles.pickPrice}>
+                              {p.price > 0 ? `${p.price.toLocaleString()}원` : '가격 미정'}
+                              {priceBasis(p) && <small className={styles.priceBasis}>{priceBasis(p)}</small>}
+                            </span>
                           </span>
                           <button
                             className={added ? styles.pickBtnOn : styles.pickBtn}

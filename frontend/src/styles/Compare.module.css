@@ -1346,6 +1346,7 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .headPrice { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
+.priceBasis { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
 .headBtn {
   margin-top: auto;
   height: 36px;

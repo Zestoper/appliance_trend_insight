@@ -467,6 +467,7 @@
   color: var(--text);
   margin: 0;
 }
+.priceBasis { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
 
 .cardReview {
   font-size: 11px;

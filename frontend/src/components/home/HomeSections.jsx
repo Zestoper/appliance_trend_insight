@@ -6,6 +6,7 @@ import {
   IconInfoCircle, IconMessageCheck, IconReceipt2, IconSearch, 
   IconX,
 } from '@tabler/icons-react'
+import { priceDay } from '../../utils/priceDay'
 import { PRODUCT_CATEGORIES, isApplianceQuery } from '../../utils/applianceTerms'
 import ApplianceIcon from '../common/ApplianceIcon'
 import s from '../../styles/HomeMain.module.css'
@@ -63,7 +64,7 @@ export function HomeHero({ popular, trackedProducts }) {
           {trackedProducts != null && (
             <div><b>{trackedProducts.toLocaleString('ko-KR')}개</b>최근 30일 가격 추적 제품</div>
           )}
-          <div><b>매일</b>가격 · 검색량 갱신</div>
+          <div><b>매일</b>검색량 갱신</div>
         </div>
       </div>
     </section>
@@ -288,22 +289,23 @@ export function DealCards({ deals, loading }) {
   }
   const onClickCapture = e => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault() } }
 
+  const oldDay = priceDay(deals?.updated_at)   // 새 가격을 못 가져오는 동안은 '지금'이라고 하지 않는다
   if (!loading && !items.length) return null   // 실제 데이터가 없으면 섹션을 숨긴다
 
   const open = (d, openAlert = false) => navigate(`/report/${d.product_key}`, {
     state: {
-      product: { id: d.product_key, title: d.name, brand: d.brand || '', price: d.price, image: d.image || '' },
+      product: { id: d.product_key, title: d.name, brand: d.brand || '', price: d.price, image: d.image || '', priceAt: deals?.updated_at },
       category: d.category || '제품',
       openAlert,
     },
   })
 
   return (
-    <section className={s.section} aria-roledescription="carousel" aria-label="지금 사기 좋은 가전"
+    <section className={s.section} aria-roledescription="carousel" aria-label={oldDay ? '값이 내렸던 가전' : '지금 사기 좋은 가전'}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setHover(false) }}>
       <div className={s.sh}>
-        <h2>지금 사기 좋은 가전<small>30일 가격 기준</small>
+        <h2>{oldDay ? '값이 내렸던 가전' : '지금 사기 좋은 가전'}<small>{oldDay ? `${oldDay} 기준` : '30일 가격 기준'}</small>
           <Info label="선정 기준">
             최근 30일 안에 최저가를 새로 찍었거나 30일 평균보다 2% 넘게 내려간 제품을 골라요.
             품목 탭에서는 그 품목에서 매일 가격을 모으는 제품을 많이 내린 순으로 보여 주고 조건에 맞는 제품에만 최저가 표시를 붙여요. 가격 기록이 7일보다 짧은 제품은 그래프 없이 보여드려요.
@@ -428,14 +430,14 @@ export function RisingBox({ rising }) {
 }
 
 /* ── 가격 알림 안내 ───────────────────────── */
-export function AlertCard({ isLoggedIn, name, alerts, summary }) {
+export function AlertCard({ isLoggedIn, name, alerts, summary, paused }) {
   const [showAll, setShowAll] = useState(false)
   const navigate = useNavigate()
   if (!isLoggedIn) {
     return (
       <div className={s.alert}>
         <h3>원하는 가격이 되면<br />바로 알려드려요</h3>
-        <p>목표 가격을 정해 두면 그 가격에 도달하거나 30일 최저가가 갱신될 때 알림을 보내드려요.</p>
+        <p>목표 가격을 정해 두면 그 가격에 도달하거나 30일 최저가가 갱신될 때 알림을 보내드려요.{paused && ' 지금은 새 가격이 들어오지 않아 알림이 잠시 쉬고 있어요.'}</p>
         <button className={s.alertCta} onClick={() => navigate('/login')}>로그인하고 알림 설정하기</button>
       </div>
     )
@@ -448,7 +450,7 @@ export function AlertCard({ isLoggedIn, name, alerts, summary }) {
     <div className={s.alert}>
       <h3>{name ? `${name}님의 ` : ''}가격 알림</h3>
       <p>
-        목표가에 도달하거나 30일 최저가가 갱신되면 바로 알려드려요.
+        {paused ? '지금은 새 가격이 들어오지 않아 알림이 잠시 쉬고 있어요.' : '목표가에 도달하거나 30일 최저가가 갱신되면 바로 알려드려요.'}
         {count != null && ` 지금 ${count}개 등록됨${limit ? ` · 최대 ${limit}개` : ''}`}
       </p>
       {list.length > 0 ? (
@@ -488,7 +490,7 @@ export function AlertCard({ isLoggedIn, name, alerts, summary }) {
 
 /* ── 이렇게 분석해요 ───────────────────────────────────────── */
 const STEPS = [
-  { Icon: IconReceipt2, t: '판매처 가격', d: '여러 판매처의 가격을 모아 지금 최저가와 30일 흐름을 보여드려요', src: '다나와 · 에누리' },
+  { Icon: IconReceipt2, t: '판매처 가격', d: '여러 판매처에서 모은 최저가와 30일 흐름을 보여드려요', src: '다나와 · 에누리' },
   { Icon: IconChartLine, t: '검색량 추이', d: '사람들이 지금 얼마나 찾는지 주 단위로 보여드려요', src: '네이버 데이터랩' },
   { Icon: IconMessageCheck, t: '실사용 후기', d: '블로그 광고 글을 걸러 낸 실제 사용자 후기만 모아드려요', src: '네이버 블로그' },
   { Icon: IconFileAnalytics, t: 'AI 리포트', d: '모은 데이터를 근거로 장단점과 구매 포인트를 정리해드려요', src: '위 3가지 데이터' },

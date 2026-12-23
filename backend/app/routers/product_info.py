@@ -93,8 +93,16 @@ async def product_specs(
     try:
         items = await enuri_search_items(model or title)
     except Exception as e:
-        print(f"[product-specs] '{title}' 에누리 검색 실패: {type(e).__name__} {e}")
-        return {"found": False}
+        # 에누리에 물어볼 수 없으면 저장해 둔 검색 결과의 사양을 쓴다 (사양은 가격과 달리 바뀌지 않는다)
+        from app.services.live_price import live_fetch_on
+        from app.services.search_store import find_stored_items
+        if live_fetch_on():
+            print(f"[product-specs] '{title}' 에누리 검색 실패: {type(e).__name__} {e}")
+        try:
+            items = await find_stored_items(id, model)
+        except Exception as e2:
+            print(f"[product-specs] '{title}' 저장된 사양 조회 실패: {type(e2).__name__}: {e2}")
+            return {"found": False}
 
     hit = None
     if id:
@@ -186,6 +194,18 @@ async def similar_products(
         brand_of=lambda it: brand_from_title(it.get("title", "")) or it.get("brand") or None,
     )
     return {"category": category, "items": items}
+
+
+@router.get("/api/price-status")
+async def price_status():
+    """상품 가격을 지금 가져오고 있는지 · 마지막으로 가져온 시각 (화면의 '○월 ○일 기준' 안내)."""
+    from app.services.live_price import last_price_at, live_fetch_on
+    try:
+        at = await last_price_at()
+    except Exception as e:
+        print(f"[price-status] 마지막 가격 시각 조회 실패: {type(e).__name__}: {e}")
+        at = None
+    return {"live": live_fetch_on(), "last_at": at}
 
 
 @router.get("/api/product/energy")

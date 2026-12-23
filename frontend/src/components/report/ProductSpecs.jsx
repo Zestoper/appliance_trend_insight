@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API_BASE } from '../../config'
 import styles from '../../styles/ProductSpecs.module.css'
+import { useStoredDay } from '../../utils/priceStatus'
 import { kindLabel, releaseLabel, swatchColor } from '../../utils/productSpecs'
 
 // 이름 아래: 분류 태그 + 용량 · 등록 연도 · 에너지 효율 칸
@@ -69,6 +70,7 @@ function Swatch({ name }) {
 // 색상: 같은 용량의 다른 색 모델 / 같은 시리즈 다른 모델: 용량 · 구성이 다른 모델 — 누르면 그 제품 화면으로
 export function VariantPicker({ spec, product, category }) {
   const navigate = useNavigate()
+  const day = useStoredDay()
   const colors = spec?.specs?.colors || []
   const finish = spec?.specs?.finish
   const cap = spec?.specs?.capacity
@@ -136,6 +138,7 @@ export function VariantPicker({ spec, product, category }) {
           </div>
         </details>
       )}
+      {day && colorOpts.length + others.length > 0 && <p className={styles.variantsHint}>가격은 {day} 기준이에요</p>}
     </div>
   )
 }

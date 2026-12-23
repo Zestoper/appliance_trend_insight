@@ -78,6 +78,18 @@ def _pick_tracked(valid: list[dict], product_id: str | None, price: int, existin
     return next((it for it in valid if str(it["id"]) in existing_keys), valid[0])
 
 
+def _stored_price_message(price: int, diff_pct: float, price_at: str) -> str:
+    """실시간 가격이 아닐 때의 안내 — 지금 사라고 권하지 않고 그날 기준으로 어땠는지만 말한다."""
+    day = f"{int(price_at[5:7])}월 {int(price_at[8:10])}일"
+    if diff_pct <= -3:
+        how = f"30일 평균보다 {abs(diff_pct):.0f}% 낮았어요"
+    elif diff_pct >= 3:
+        how = f"30일 평균보다 {diff_pct:.0f}% 높았어요"
+    else:
+        how = "30일 평균과 비슷했어요"
+    return f"{day}에 저장한 가격({price:,}원)은 {how}. 지금 가격은 판매처에서 확인해 주세요."
+
+
 @router.get("/api/timing")
 async def get_timing(category: str = Query(..., min_length=1), product_id: str = Query(None),
                      price: int = Query(0, ge=0)):
@@ -137,6 +149,8 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
         search_keyword = dl_result["keyword"]
 
         items = products_data.get("items", [])
+        # 실시간 가격을 못 받아 저장된 결과가 왔으면 그 저장 시각 (이때는 '지금 가격'이라고 말하지 않는다)
+        price_at = products_data.get("stale_at") if products_data.get("stale") else None
 
         _EXCLUDE_KW = ["렌탈", "월렌탈", "렌탈료", "구독", "리스", "할부월",
                        "필터", "부품", "액세서리", "케이스", "커버", "청소포",
@@ -214,7 +228,8 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
         )
 
         try:
-            await upsert_price(product_key, product_name, cur_price, today_str, cur_slot)
+            if not price_at:   # 저장된 가격을 오늘 가격으로 다시 쌓지 않는다
+                await upsert_price(product_key, product_name, cur_price, today_str, cur_slot)
         except Exception as e:
             logger.warning("가격 upsert 실패 [%s]: %s", product_key, e)
         if is_trackable_key(product_key):   # 다나와 · 에누리 제품번호만 매일 가격 수집 대상으로 기록 (품목 평균 줄은 아님)
@@ -268,8 +283,10 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
         except Exception as e:
             logger.warning("Danawa 백필 실패 [%s]: %s", product_name, e)
 
-        if not rows or str(rows[-1]["snapshot_date"]) != today_str:
-            rows.append({"snapshot_date": today_str, "min_price": cur_price})
+        cur_day = price_at[:10] if price_at else today_str
+        rows = [r for r in rows if str(r["snapshot_date"])[:10] <= cur_day]   # 저장된 가격이 뒷날짜로 다시 쌓인 줄은 뺀다
+        if not rows or str(rows[-1]["snapshot_date"]) < cur_day:
+            rows.append({"snapshot_date": cur_day, "min_price": cur_price})
 
         cur_min = cur_price
         data = [{"period": str(r["snapshot_date"]), "price": r["min_price"]} for r in rows]
@@ -306,6 +323,10 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
             msg   = f"현재가({cur_min:,}원)가 평균보다 {diff_pct:.0f}% 높아요. 가격이 내릴 때를 기다리세요."
             color = "red"
 
+        if price_at:
+            msg, color = _stored_price_message(cur_min, diff_pct, price_at), "blue"
+            score = "참고"
+
         trend_dir = "상승" if direction > 0.03 else "하락" if direction < -0.03 else "안정"
         # hist_prices는 0원 행을 뺀 목록이라 그 인덱스로 rows를 찾으면 날짜가 어긋날 수 있다 → rows에서 직접 찾는다
         low_day   = next((str(r["snapshot_date"]) for r in rows if r["min_price"] == hist_min), str(rows[0]["snapshot_date"]))
@@ -339,6 +360,7 @@ async def get_timing(category: str = Query(..., min_length=1), product_id: str =
             "data":            data,
             "search_data":     search_data,
             "tracked_product": tracked_product,
+            "price_at":        price_at,
             "analysis": {
                 "cur_min":          cur_min,
                 "hist_avg":         hist_avg,
