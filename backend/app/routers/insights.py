@@ -11,7 +11,6 @@ if TYPE_CHECKING:
 
 class InsightRequest(BaseModel):
     query: str
-    target: str = "b2b"
     top_k: int = 8
     context: dict | None = None   # 직전 답변의 conditions — 이어 묻는 질문용
     history: list[dict] | None = None   # 최근 대화 [{role: user|ai, content}] — LLM 답변용
@@ -24,7 +23,6 @@ class InsightSource(BaseModel):
 
 class InsightResponse(BaseModel):
     query: str
-    target: str
     report: str
     sources: list[InsightSource]
     conditions: dict | None = None   # 이번 질문에서 뽑은 조건 (프론트가 다음 질문 때 context로 보냄)
@@ -50,7 +48,6 @@ async def analyze_insights(
         result = await analyze(
             query=body.query,
             rag=rag,
-            target=body.target,
             top_k=body.top_k,
             context=body.context,
             history=body.history,
@@ -60,7 +57,6 @@ async def analyze_insights(
 
     return InsightResponse(
         query=result["query"],
-        target=result["target"],
         report=result["report"],
         sources=[InsightSource(**s) for s in result["sources"]],
         conditions=result.get("conditions"),

@@ -103,8 +103,7 @@ export default function MyPage() {
     )
   }
 
-  const displayName = user?.nickname || user?.company_name || user?.email || '—'
-  const isB2B = user?.user_type === 'b2b'
+  const displayName = user?.nickname || user?.email || '—'
   const isAdmin = user?.role === 'admin'
 
   return (
@@ -147,27 +146,10 @@ export default function MyPage() {
                 <span className={s.infoVal}>{profile?.email || user?.email}</span>
               </div>
 
-              {isB2B ? (
-                <>
-                  <div className={s.infoRow}>
-                    <span className={s.infoKey}>회사명</span>
-                    <span className={s.infoVal}>{profile?.company_name || '—'}</span>
-                  </div>
-                  <div className={s.infoRow}>
-                    <span className={s.infoKey}>업종</span>
-                    <span className={s.infoVal}>{profile?.business_type || '—'}</span>
-                  </div>
-                  <div className={s.infoRow}>
-                    <span className={s.infoKey}>연락처</span>
-                    <span className={s.infoVal}>{profile?.contact_phone || '—'}</span>
-                  </div>
-                </>
-              ) : (
-                <div className={s.infoRow}>
-                  <span className={s.infoKey}>닉네임</span>
-                  <span className={s.infoVal}>{profile?.nickname || '—'}</span>
-                </div>
-              )}
+              <div className={s.infoRow}>
+                <span className={s.infoKey}>닉네임</span>
+                <span className={s.infoVal}>{profile?.nickname || '—'}</span>
+              </div>
 
               <div className={s.infoRow}>
                 <span className={s.infoKey}>가입일</span>

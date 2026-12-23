@@ -1,4 +1,4 @@
-"""검색 분석의 현재가 · 제조사 · 출시일이 왜 그렇게 나왔는지 확인한다 (DB에는 아무것도 쓰지 않음).
+"""가격 알림의 현재가 · 제조사 · 출시일이 왜 그렇게 나왔는지 확인한다 (DB에는 아무것도 쓰지 않음).
 실행: cd backend && python scripts/check_product.py "삼성전자 비스포크 김치플러스 RQ33DG71J2ET"
 """
 import asyncio
@@ -10,8 +10,9 @@ os.environ.setdefault("JWT_SECRET", "check")
 
 
 async def main(q: str):
-    from app.routers.b2b_search_analysis import product_key_for, fetch_product_price_items, _clean_product_items
-    from app.routers.b2b_utils import _CATEGORY_MAP
+    from app.config import _CATEGORY_MAP
+    from app.services.product_match import product_key_for
+    from app.services.product_price import _clean_product_items, fetch_product_price_items
     from app.services.price_service import _danawa_search_pcode, _danawa_fetch_product_meta, get_danawa_price_history
 
     model, key = product_key_for(q)

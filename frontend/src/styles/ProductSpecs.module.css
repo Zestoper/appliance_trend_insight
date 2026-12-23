@@ -109,3 +109,8 @@
   font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
 .similarCompare:hover { border-color: var(--brand); color: var(--brand); }
+
+/* 한 달 전기료 */
+.monthly { margin: 0; font-size: 14px; color: var(--ink-2); }
+.monthly b { color: var(--ink); }
+.monthly span { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-3); }

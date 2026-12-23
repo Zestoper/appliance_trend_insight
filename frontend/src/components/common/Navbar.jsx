@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   IconChevronDown, IconClock, IconHeadset, IconMenu2, IconMoon, IconSearch,
-  IconSparkles, IconSun, IconUser, IconX, IconBell, IconLogout, IconShieldCheck,
+  IconSparkles, IconSun, IconUser, IconX, IconBell, IconLogout,
 } from '@tabler/icons-react'
 import LogoMark from './LogoMark'
 import { useTheme } from '../../context/ThemeContext'
@@ -87,7 +87,7 @@ export default function Navbar() {
   const lastY = useRef(0)
 
   const isHome = pathname === '/'
-  const name = user?.nickname || user?.company_name || user?.email?.split('@')[0]
+  const name = user?.nickname || user?.email?.split('@')[0]
 
   // 화면을 옮기면 열린 메뉴를 닫고 헤더를 다시 보인다 (렌더 중에 맞춘다)
   if (lastPath !== pathname) {
@@ -183,7 +183,6 @@ export default function Navbar() {
                     <DropList go={go} right groups={[{ items: [
                       { to: '/mypage', label: '마이페이지', Icon: IconUser },
                       { to: '/alerts', label: '가격 알림', Icon: IconBell },
-                      ...(user?.role === 'admin' ? [{ to: '/admin', label: '관리자 페이지', Icon: IconShieldCheck }] : []),
                       { label: '로그아웃', Icon: IconLogout, onClick: () => { setDrop(null); logout() } },
                     ] }]} />
                   )}
@@ -228,7 +227,6 @@ export default function Navbar() {
             {isLoggedIn ? (
               <>
                 <button className={s.textBtn} onClick={() => go('/mypage')}>마이페이지</button>
-                {user?.role === 'admin' && <button className={s.textBtn} onClick={() => go('/admin')}>관리자</button>}
                 <button className={s.textBtn} onClick={() => { setPanel(false); logout() }}>로그아웃</button>
               </>
             ) : (

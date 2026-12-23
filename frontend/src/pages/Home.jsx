@@ -51,7 +51,7 @@ export default function Home() {
             <RisingBox rising={rising} />
             <AlertCard
               isLoggedIn={isLoggedIn}
-              name={summary?.display_name || user?.nickname || user?.company_name}
+              name={summary?.display_name || user?.nickname}
               alerts={myAlerts}
               summary={summary}
             />

@@ -2,7 +2,7 @@ import asyncio
 import os
 os.environ.setdefault("JWT_SECRET", "test")
 
-import app.routers.b2b_search_analysis as bsa
+import app.services.product_match as pm
 import app.routers.naver as nv
 from app.routers.product_info import similar_products
 from app.services.similar_products import pick_similar, sizes_of
@@ -13,7 +13,7 @@ def item(id, title, price):
 
 
 def brand(it):
-    return bsa.brand_from_title(it["title"])
+    return pm.brand_from_title(it["title"])
 
 
 def ids(items):
@@ -88,5 +88,5 @@ def test_api_empty_when_category_unknown_or_search_down(monkeypatch):
         raise RuntimeError("검색 막힘")
     monkeypatch.setattr(nv, "search_products", down)
     assert call(category="냉장고") == {"category": "냉장고", "items": []}
-    monkeypatch.setattr(bsa, "detect_category", none_detect)
+    monkeypatch.setattr(pm, "detect_category", none_detect)
     assert call(title="아이폰 16") == {"category": None, "items": []}

@@ -17,7 +17,7 @@ _index_at = 0.0
 
 
 # 국내 가전 모델명은 앞 영문이 1글자인 경우가 많아(M876GBB231 · S656P003) 공용 extract_model_number로는 못 잡는다
-# → 가격 알림 제품 키(b2b_search_analysis.product_key_for)와 같은 규칙으로 넓은 정규식을 함께 쓴다
+# → 가격 알림 제품 키(product_match.product_key_for)와 같은 규칙으로 넓은 정규식을 함께 쓴다
 _MODEL_CANDIDATE_RE = re.compile(r"[A-Z]{1,5}\d{1,4}[A-Z0-9]{2,12}")
 
 

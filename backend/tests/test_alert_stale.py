@@ -5,7 +5,7 @@ import os
 
 os.environ.setdefault("JWT_SECRET", "test")
 
-import app.routers.b2b_search_analysis as bsa  # noqa: E402
+import app.services.product_price as pp  # noqa: E402
 import app.services.price_service as ps  # noqa: E402
 import app.services.danawa_search as d  # noqa: E402
 from app.services import price_alerts as pa  # noqa: E402
@@ -28,7 +28,7 @@ def fake_sources(monkeypatch, stale: bool):
     async def history(query, name, only_real_launch=False):
         return {"history": [], "launch_price": None}
 
-    monkeypatch.setattr(bsa, "fetch_product_price_items", fetch_items)
+    monkeypatch.setattr(pp, "fetch_product_price_items", fetch_items)
     monkeypatch.setattr(ps, "get_danawa_price_history", history)
 
 
@@ -57,9 +57,9 @@ def test_바로_확인도_저장된_결과면_가격을_저장하지_않음(monk
         calls["built"] += 1
         return {"min_price": 1}, None, None, None
 
-    monkeypatch.setattr(pa, "save_signal_state", save)
+    monkeypatch.setattr(pa, "save_price_state", save)
     monkeypatch.setattr(pa, "mark_checked_no_price", mark)
-    monkeypatch.setattr(bsa, "build_price_block", build)
+    monkeypatch.setattr(pp, "build_price_block", build)
     assert run(pa.refresh_product_state("LG전자 디오스 S834MEE111", "냉장고")) is None
     assert calls == {"saved": 0, "marked": 1, "built": 0}
 
@@ -74,7 +74,7 @@ def test_실시간이면_바로_확인이_저장함(monkeypatch):
     async def build(*a, **k):
         return {"min_price": 1500000}, None, None, None
 
-    monkeypatch.setattr(pa, "save_signal_state", save)
-    monkeypatch.setattr(bsa, "build_price_block", build)
+    monkeypatch.setattr(pa, "save_price_state", save)
+    monkeypatch.setattr(pp, "build_price_block", build)
     assert run(pa.refresh_product_state("LG전자 디오스 S834MEE111", "냉장고")) == {"min_price": 1500000}
     assert calls["saved"] == 1

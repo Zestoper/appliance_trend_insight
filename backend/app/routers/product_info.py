@@ -81,7 +81,7 @@ async def product_specs(
     variants: bool = Query(True),
 ):
     from app.services.enuri_search import enuri_search_items
-    from app.routers.b2b_search_analysis import product_key_for
+    from app.services.product_match import product_key_for
 
     title = re.sub(r"\s+", " ", title).strip()
     key = (title, id, "v" if variants else "")
@@ -164,7 +164,7 @@ async def similar_products(
 ):
     """제품 상세의 '비슷한 제품'. 품목을 모르거나 상품 검색이 막히면 빈 목록 — 화면은 그 칸을 숨긴다."""
     from app.config import CATEGORY_RULES
-    from app.routers.b2b_search_analysis import brand_from_title, detect_category, product_key_for
+    from app.services.product_match import brand_from_title, detect_category, product_key_for
     from app.routers.naver import search_products
     from app.services.similar_products import pick_similar
 
@@ -184,3 +184,30 @@ async def similar_products(
         brand_of=lambda it: brand_from_title(it.get("title", "")) or it.get("brand") or None,
     )
     return {"category": category, "items": items}
+
+
+@router.get("/api/product/energy")
+async def product_energy(
+    title: str = Query(..., min_length=1, max_length=300),
+    category: str | None = Query(None, max_length=50),
+):
+    """에너지공단 자료로 계산한 한 달 전기료. 같은 모델이 없으면 monthly_cost가 비어 있다 — 화면은 그 칸을 숨긴다."""
+    from app.config import CATEGORY_RULES
+    from app.services.product_match import _MODEL_CANDIDATE_RE, detect_category, product_key_for
+    from app.services.public_data import AIR_PURIFIER_HOURS_PER_DAY, get_kemco_model_info_cached
+    from app.services.public_insights import monthly_cost
+
+    model, _ = product_key_for(title)
+    try:
+        if category not in CATEGORY_RULES:
+            category = await detect_category(title, category or "", model)
+        info = await get_kemco_model_info_cached(category) if category else {}
+    except Exception as e:
+        print(f"[energy] 전기료 조회 실패 '{title[:40]}': {type(e).__name__}: {e}")
+        info = {}
+    power, cost = info.get("power", {}), info.get("cost", {})
+    won = next((w for m in _MODEL_CANDIDATE_RE.findall(title.upper()) if len(m) >= 6
+                and (w := monthly_cost(power.get(m), cost.get(m)))), None)
+    # 공기청정기는 하루 사용 시간을 가정한 값이라 기준을 같이 내려준다
+    basis = f"하루 {AIR_PURIFIER_HOURS_PER_DAY}시간 사용 기준" if won and category == "공기청정기" else None
+    return {"monthly_cost": won, "basis": basis}

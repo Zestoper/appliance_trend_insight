@@ -518,7 +518,7 @@ async def _build_trend(category: str | None):
 
 async def _build_trend_inner(category: str | None):
     try:
-        from app.routers.b2b_utils import _groq_create as _gc
+        from app.services.llm import groq_create as _gc
 
         ALL_CATS = ["냉장고", "세탁기", "건조기", "에어컨", "공기청정기",
                     "로봇청소기", "식기세척기", "에어프라이어", "TV", "세탁건조기"]
@@ -638,7 +638,7 @@ async def _build_trend_inner(category: str | None):
 @router.get("/api/recommend")
 async def get_recommend(query: str = Query(..., min_length=1)):
     try:
-        from app.routers.b2b_utils import _groq_create as _gc
+        from app.services.llm import groq_create as _gc
 
         budget_match = re.search(r'(\d+(?:\.\d+)?)만원', query)
         budget_max = int(float(budget_match.group(1)) * 10000) if budget_match else None
@@ -973,7 +973,7 @@ async def get_report(query: str = Query(..., min_length=1), category: str | None
 # ── 실사용자 후기 검색 ──
 # 예전에는 '제품 이름 전체 + 사용후기'를 최신순(date)으로 8+5개만 가져와서 다른 모델 글 ·
 # 특가 홍보 글이 그대로 AI 분석과 RAG에 들어갔다. 이제는 정확도순(sim)으로 넉넉히 가져온 뒤
-# 모델명(없으면 제품 이름 핵심 단어)이 실제로 들어간 글만 남긴다. (B2B 분석과 같은 방식)
+# 모델명(없으면 제품 이름 핵심 단어)이 실제로 들어간 글만 남긴다.
 
 _BRACKET_RE  = re.compile(r"\[[^\]]*\]|\([^)]*\)|【[^】]*】|<[^>]*>")
 _UNIT_RE     = re.compile(r"\b\d+(?:\.\d+)?\s*(?:L|l|리터|kg|KG|㎏|인치|형|W|w|평|구|인용|도어|단)\b")
@@ -1003,8 +1003,8 @@ _HYPHEN_MODEL_RE = re.compile(r"^[A-Z0-9]+(?:-[A-Z0-9]+)+$")
 
 
 def _model_from_title(clean: str):
-    """모델명 추출. CRP-LHTR0610FW처럼 하이픈이 있는 모델명은 통째로 쓰고 없으면 B2B와 같은 규칙."""
-    from app.routers.b2b_search_analysis import _extract_model_broad
+    """모델명 추출. CRP-LHTR0610FW처럼 하이픈이 있는 모델명은 통째로 쓰고 없으면 product_match와 같은 규칙."""
+    from app.services.product_match import _extract_model_broad
     for raw in re.split(r"[\s()\[\]{},/]+", clean.upper()):
         tok = raw.strip("-_.")
         if 8 <= len(tok) <= 20 and _HYPHEN_MODEL_RE.match(tok) and re.search(r"[A-Z]", tok) and re.search(r"\d", tok):
@@ -1028,7 +1028,7 @@ def _model_keys(model: str) -> list[str]:
 def _review_query_and_filter(query: str):
     """검색어 · 넓힌 검색어 · '이 글이 이 제품 얘기인가' 판단 함수를 만든다.
     relevant(title, text, level): level 0은 정확한 모델명 · 1 이상은 앞부분까지 허용."""
-    from app.routers.b2b_search_analysis import _PROMO_KW
+    from app.services.product_match import _PROMO_KW
 
     clean = strip_html(query)
     model = _model_from_title(clean)
@@ -1198,7 +1198,7 @@ def _remember_ai(key: str, result: dict) -> None:
 async def _compute_ai_analysis(query: str, category: str | None) -> dict:
     try:
         from app.dependencies import get_rag_optional
-        from app.routers.b2b_utils import _groq_create as _gc
+        from app.services.llm import groq_create as _gc
         rag = get_rag_optional()
 
         reviews_result, news_result = await asyncio.gather(
@@ -1298,7 +1298,7 @@ async def ai_compare(
     try:
         from app.dependencies import get_rag_optional
         rag = get_rag_optional()
-        from app.routers.b2b_utils import _groq_create as _gc
+        from app.services.llm import groq_create as _gc
 
         r1, r2, n1, n2 = await asyncio.gather(
             get_user_reviews(q1),

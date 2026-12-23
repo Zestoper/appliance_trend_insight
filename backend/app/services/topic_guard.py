@@ -19,7 +19,7 @@ BLOCK_MESSAGE = (
 
 _SITE_WORDS = [
     "가전무쌍", "가격 알림", "가격알림", "알림", "회원", "가입", "로그인", "비밀번호", "탈퇴", "마이페이지",
-    "사업자", "비즈니스", "등급", "요금제", "이용", "사용법", "어떻게 써", "개인정보", "약관", "문의",
+    "등급", "요금제", "이용", "사용법", "어떻게 써", "개인정보", "약관", "문의",
 ]
 
 
@@ -39,9 +39,9 @@ def _looks_like_model(text: str) -> bool:
 
 
 async def _ask_llm(query: str) -> bool:
-    from app.routers.b2b_utils import _groq_create
+    from app.services.llm import groq_create
     try:
-        resp = await _groq_create(
+        resp = await groq_create(
             [
                 {"role": "system", "content": (
                     "다음 질문이 가전제품(구매 · 사용 · 비교 · 가격 · 시장)이나 가전 가격 비교 서비스 이용 방법에 대한 것이면 YES, "

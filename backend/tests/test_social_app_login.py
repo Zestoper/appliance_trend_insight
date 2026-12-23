@@ -89,8 +89,8 @@ def test_카카오_기존_회원(monkeypatch):
 
 
 def test_승인_대기_사업자도_로그인은_된다(monkeypatch):
-    setup(monkeypatch, existing={"user_id": 3, "user_type": "b2b", "status": "pending"})
-    assert login("google", google_token())["token"]      # B2B API는 require_b2b가 막는다
+    setup(monkeypatch, existing={"user_id": 3, "status": "pending"})
+    assert login("google", google_token())["token"]      # 예전에 승인을 기다리던 계정도 일반 회원으로 로그인된다
 
 
 def test_비활성_계정은_403(monkeypatch):
