@@ -394,7 +394,7 @@ class QueryConditions:
         """카테고리를 알아냈으면 조건 기반(템플릿/캐시)으로 처리할 수 있다."""
         return self.category is not None
 
-    def cache_key(self, target: str) -> str:
+    def cache_key(self) -> str:
         """표현이 달라도 조건이 같으면 같은 키 → 같은 캐시를 쓴다.
         단 조건만으로 답이 정해지는 추천·가격 질문만 조건 키를 쓴다. 비교·후기 같은 질문은
         '소음 후기'와 '고장 후기'처럼 조건이 같아도 묻는 게 달라서 질문 문장으로 키를 만든다."""
@@ -413,7 +413,7 @@ class QueryConditions:
                 import hashlib
                 ex = "|".join(sorted(self.extras["exclude"]))
                 parts.append("ex" + hashlib.md5(ex.encode("utf-8")).hexdigest()[:8])
-            return f"chat:v5:{target}:" + ":".join(parts)
+            return "chat:v6:" + ":".join(parts)
         # 질문 문장 키라도 대화 맥락(카테고리·가구·브랜드·직전 상품)을 같이 넣는다.
         # 안 그러면 '전력효율은?'이 냉장고 대화든 에어컨 대화든 같은 캐시를 써버린다.
         ctx = ""
@@ -422,7 +422,7 @@ class QueryConditions:
             shown = "|".join(self.extras.get("prev_shown") or [])
             raw = f"{self.category}:{self.household or 0}:{self.brand or '-'}:{shown}"
             ctx = hashlib.md5(raw.encode("utf-8")).hexdigest()[:10] + ":"
-        return f"chat:v5:{target}:q:{ctx}{_nospace(self.normalized)[:200]}"
+        return f"chat:v6:q:{ctx}{_nospace(self.normalized)[:200]}"
 
     def to_dict(self) -> dict:
         return asdict(self)

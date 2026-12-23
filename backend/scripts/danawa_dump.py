@@ -1,6 +1,6 @@
 """다나와 상품 페이지와 가격 기록 원본을 그대로 저장한다 (대표가와 주간 최저가가 왜 다른지 확인용).
 실행: cd backend && python scripts/danawa_dump.py RQ33DG71J3EW
-결과: 저장소 맨 위 b2b_audit/danawa_<모델>_page.html · _price.json (커밋 안 됨)
+결과: 저장소 맨 위 danawa_dump/danawa_<모델>_page.html · _price.json (커밋 안 됨)
 """
 import asyncio
 import json
@@ -12,7 +12,7 @@ os.environ.setdefault("JWT_SECRET", "dump")
 
 import httpx  # noqa: E402
 
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "b2b_audit")
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "danawa_dump")
 
 
 async def main(model: str):

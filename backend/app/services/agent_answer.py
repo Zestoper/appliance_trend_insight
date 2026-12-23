@@ -20,15 +20,11 @@ from app.services.query_parser import QueryConditions, BRAND_ALIASES, _categorie
 
 # ── 확실한 질문 판별 ───────────────────────────────────────────────
 
-_MARKET_EXPLICIT = r"시장|동향|트렌드|점유율|가격대|분포|추이|성장|진입|수요|검색량|관심도|현황|분석"
 
-
-def is_confident(cond: QueryConditions, target: str) -> bool:
+def is_confident(cond: QueryConditions) -> bool:
     """키워드 경로가 확실하게 처리할 수 있는 질문인가 (그렇다면 LLM 해석을 건너뛴다)."""
     if not cond.category or cond.extras.get("weak_followup"):
         return False
-    if target == "b2b":
-        return bool(re.search(_MARKET_EXPLICIT, re.sub(r"\s+", "", cond.normalized)))
     return cond.intent in ("recommend", "price")
 
 
@@ -105,8 +101,8 @@ def _plan_to_cond(plan: dict, query: str, base: QueryConditions) -> QueryConditi
 
 
 async def _llm(messages: list[dict], max_tokens: int, temperature: float) -> str | None:
-    from app.routers.b2b_utils import _groq_create
-    res = await _groq_create(messages=messages, max_tokens=max_tokens,
+    from app.services.llm import groq_create
+    res = await groq_create(messages=messages, max_tokens=max_tokens,
                              temperature=temperature, reasoning_effort="low")
     return (res.choices[0].message.content or "").strip() or None
 
@@ -208,10 +204,8 @@ _ANSWER_RULES = """
 6. 출처 번호는 쓰지 마세요. 반드시 한국어로만 답하세요.
 """
 
-_ANSWER_ROLE = {
-    "b2c": "당신은 가전제품 구매 상담을 해주는 친절한 AI 상담원입니다. 일반 소비자가 이해하기 쉬운 구어체로 답하세요.",
-    "b2b": "당신은 가전 시장을 분석하는 B2B 전략 컨설턴트입니다. 기획자·MD 관점의 인사이트와 시사점 위주로 답하세요.",
-}
+
+_ANSWER_ROLE = "당신은 가전제품 구매 상담을 해주는 친절한 AI 상담원입니다. 일반 소비자가 이해하기 쉬운 구어체로 답하세요."
 
 
 def _allowed_amounts(data: dict) -> list[float]:
@@ -239,10 +233,10 @@ def _bad_amounts(text: str, data: dict) -> list[str]:
     return bad
 
 
-async def write_answer(query: str, target: str, data: dict, history: list[dict] | None) -> str | None:
+async def write_answer(query: str, data: dict, history: list[dict] | None) -> str | None:
     from app.services.insight_service import _history_messages
     messages = [
-        {"role": "system", "content": _ANSWER_ROLE.get(target, _ANSWER_ROLE["b2c"]) + _ANSWER_RULES},
+        {"role": "system", "content": _ANSWER_ROLE + _ANSWER_RULES},
         *_history_messages(history),
         {"role": "user", "content": f"질문: {query}\n\n{data_to_text(data)}"},
     ]
@@ -265,11 +259,11 @@ async def write_answer(query: str, target: str, data: dict, history: list[dict] 
 
 # ── 전체 흐름 ─────────────────────────────────────────────────────
 
-_GREETING = ("안녕하세요! 가전제품 추천·가격 비교·후기·시장 분석을 도와드려요.\n\n"
-             "- 예: 혼자 사는데 40만원대 에어컨 추천\n- 예: 드리미 로봇청소기 어때?\n- 예: 공기청정기 시장 동향")
+_GREETING = ("안녕하세요! 가전제품 추천·가격 비교·후기·가격 흐름을 도와드려요.\n\n"
+             "- 예: 혼자 사는데 40만원대 에어컨 추천\n- 예: 드리미 로봇청소기 어때?\n- 예: 공기청정기 가격 흐름")
 
 
-async def answer_agent(query: str, base: QueryConditions, rag, target: str,
+async def answer_agent(query: str, base: QueryConditions, rag,
                        context: dict | None, history: list[dict] | None) -> dict | None:
     """LLM 해석 경로. 실패하면 None (기존 키워드 경로가 이어받는다)."""
     from app.services.insight_service import _cache_get, _cache_set, _cacheable
@@ -290,19 +284,19 @@ async def answer_agent(query: str, base: QueryConditions, rag, target: str,
 
     # 캐시 키: 해석된 조건 + 질문 문장 + 직전 상품 (같은 질문이라도 맥락이 다르면 다른 답)
     key_src = json.dumps({
-        "t": target, "q": re.sub(r"\s+", "", normalize(query))[:150],
+        "q": re.sub(r"\s+", "", normalize(query))[:150],
         "c": cond.category, "b": cond.brand, "lo": cond.min_price, "hi": cond.max_price,
         "h": cond.household, "s": cond.extras.get("sort"),
         "shown": (context or {}).get("shown_titles", [])[-3:],
     }, ensure_ascii=False, sort_keys=True)
-    cache_key = "chat:v5:agent:" + hashlib.md5(key_src.encode("utf-8")).hexdigest()
+    cache_key = "chat:v6:agent:" + hashlib.md5(key_src.encode("utf-8")).hexdigest()
     cached = await _cache_get(cache_key)
     if cached and _cacheable(cached.get("report")):
         return {**cached, "answered_by": "cache", "_cond": cond}
 
     data = await gather_data(plan, cond, rag)
     try:
-        report = await write_answer(query, target, data, history)
+        report = await write_answer(query, data, history)
     except Exception as e:
         print(f"[Agent] 답변 단계 실패: {e}")
         report = None

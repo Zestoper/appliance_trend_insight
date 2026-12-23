@@ -1,4 +1,4 @@
-"""B2B 시장 분석 답변.
+"""품목의 가격대 · 브랜드 · 가격 흐름 숫자 (AI 상담의 근거 데이터).
 
 숫자는 코드가 DB·수집 데이터로 먼저 계산하고(LLM 없음), LLM은 그 숫자를 '해석'만 한다.
 그래서 LLM이 숫자를 지어낼 틈이 없고, LLM이 실패해도 숫자 부분은 그대로 보여줄 수 있다.
@@ -19,19 +19,6 @@ from app.services.query_parser import QueryConditions, BRAND_ALIASES
 
 _KST = timezone(timedelta(hours=9))
 _STATS_TTL_HOURS = 6
-
-# B2B 모드에서 시장 분석으로 보낼 질문 (그 외 '전력효율은?' 같은 구체 질문은 대화형 LLM)
-_MARKET_KW = (r"시장|동향|트렌드|점유율|브랜드|경쟁|가격대|분포|추이|성장|진입|기회|수요|검색량|"
-              r"관심도|인기|판매|라인업|포지셔닝|타겟|세그먼트|전망|분석|현황|어때|어떰")
-
-
-def is_market_question(cond: QueryConditions) -> bool:
-    if not cond.category:
-        return False
-    if re.search(_MARKET_KW, re.sub(r"\s+", "", cond.normalized)):
-        return True
-    # 리뷰·성능 질문은 대화형 LLM이 낫고, 나머지(추천·가격·비교·시기·의도 없음)는 시장 데이터로 답한다
-    return cond.intent != "review"
 
 
 # ── 숫자 계산 ─────────────────────────────────────────────────────
@@ -321,83 +308,3 @@ def _allowed_amounts(stats: dict) -> list[float]:
     for t in d["tiers"]:
         vals += [float(x.replace(",", "")) * 10_000 for x in _MAN_RE.findall(t["label"])]
     return [v / 10_000 for v in vals if v]
-
-
-def invalid_amounts(text: str, stats: dict) -> list[str]:
-    """해석문에 나온 'N만원' 중 데이터에 없는 금액 목록 (±3% 또는 ±1만원까지는 허용)"""
-    allowed = _allowed_amounts(stats)
-    bad = []
-    for m in _MAN_RE.finditer(text):
-        raw = m.group(1)
-        # '100만원대' · '50~100만원' 같은 가격대 표현은 제안일 뿐 데이터 인용이 아니라서 검사하지 않는다
-        if text[m.end():m.end() + 1] == "대" or text[max(0, m.start() - 1):m.start()] in ("~", "-"):
-            continue
-        v = float(raw.replace(",", ""))
-        if not any(abs(v - a) <= max(1.0, a * 0.03) for a in allowed):
-            bad.append(f"{raw}만원")
-    return bad
-
-
-_INTERPRET_PROMPT = """\
-당신은 가전 시장 B2B 전략 컨설턴트입니다. 반드시 한국어로만 답하세요.
-아래 [시장 데이터]의 숫자만 근거로 사용자의 질문에 답하세요.
-- 금액은 [시장 데이터]에 적힌 표기(예: 109만원) 그대로 옮겨 쓰세요. 단위를 바꾸거나 다시 계산하지 마세요.
-- 데이터에 없는 숫자(점유율·판매량·성장률·금액 등)는 절대 새로 만들지 마세요.
-- 3~5줄로 핵심 해석을 쓰고, 마지막에 '💡 시사점' 한 줄을 붙이세요.
-- 표나 목록을 다시 나열하지 마세요 (숫자는 이미 화면에 표로 보여주고 있습니다).
-- 데이터가 '데이터 없음'인 항목은 판단하지 말고 넘어가세요.
-"""
-
-
-async def _ask(messages: list[dict]) -> str | None:
-    from app.routers.b2b_utils import _groq_create
-    res = await _groq_create(messages=messages, max_tokens=1500, temperature=0.2, reasoning_effort="low")
-    return (res.choices[0].message.content or "").strip() or None
-
-
-async def interpret(stats: dict, query: str, history: list[dict] | None) -> str | None:
-    """숫자 해석을 만들고, 데이터에 없는 금액이 나오면 한 번 고쳐 쓰게 한다. 그래도 틀리면 버린다."""
-    from app.services.insight_service import _history_messages
-    messages = [
-        {"role": "system", "content": _INTERPRET_PROMPT},
-        *_history_messages(history),
-        {"role": "user", "content": f"질문: {query}\n\n[시장 데이터]\n{stats_for_llm(stats)}"},
-    ]
-    try:
-        text = await _ask(messages)
-        if not text:
-            return None
-        bad = invalid_amounts(text, stats)
-        if not bad:
-            return text
-        print(f"[Market] 해석에 데이터에 없는 금액 {bad} → 재작성 요청")
-        retry = messages + [
-            {"role": "assistant", "content": text},
-            {"role": "user", "content": f"{', '.join(bad)}은(는) [시장 데이터]에 없는 금액입니다. "
-                                        "금액은 데이터에 적힌 표기 그대로만 써서 다시 작성하세요."},
-        ]
-        text2 = await _ask(retry)
-        if text2 and not invalid_amounts(text2, stats):
-            return text2
-        print("[Market] 재작성 후에도 금액 불일치 → 해석 생략")
-        return None
-    except Exception as e:
-        print(f"[Market] 해석 생성 실패: {e}")
-        return None
-
-
-async def answer_market(cond: QueryConditions, query: str, rag, history: list[dict] | None) -> dict | None:
-    stats = await build_market_stats(cond.category, rag)
-    if not stats:
-        return None
-    report = render_stats(stats, cond)
-    comment = await interpret(stats, query, history)
-    if comment:
-        report += "\n\n### 🧠 AI 해석\n" + comment
-    else:
-        report += "\n\n- AI 해석은 지금 생성하지 못했어요. 위 숫자는 수집 데이터 기준이라 그대로 참고하셔도 돼요."
-    return {
-        "report": report,
-        "sources": [{"rank": 1, "text": f"[시장 데이터] {stats_for_llm(stats)}"}],
-        "answered_by": "market" if comment else "market_stats_only",
-    }

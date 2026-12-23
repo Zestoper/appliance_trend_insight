@@ -32,7 +32,7 @@ async def unregister_push_token(body: PushTokenBody, payload: dict = Depends(get
 
 class AlertCreate(BaseModel):
     product_name: str
-    target_price: float | None = None   # 개인 회원은 필수 · 승인된 사업자는 선택
+    target_price: float | None = None   # 필수 (비어 있으면 안내 문구와 함께 400)
     current_price: float = 0
     product_url: str = ""
     alert_type: str = "below"
@@ -43,83 +43,54 @@ class AlertCreate(BaseModel):
 @router.get("/me")
 async def get_my_profile(payload: dict = Depends(get_current_user)):
     from app.database import fetchone
-    from app.routers.auth import social_providers, has_password_login
+    from app.routers.auth import USER_TYPE, has_password_login, nickname_of, social_providers
     user_id = int(payload["sub"])
     user = await fetchone(
-        "SELECT user_id, email, user_type, role, status, created_at, tier, tier_expires_at FROM users WHERE user_id = %s",
+        "SELECT user_id, email, role, created_at FROM users WHERE user_id = %s",
         (user_id,),
     )
     if not user:
         raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다")
 
-    from app.database import get_user_tier
-    effective_tier = await get_user_tier(user_id)
-
-    profile = {}
-    if user["user_type"] == "b2c":
-        row = await fetchone("SELECT nickname FROM user_b2c_profiles WHERE user_id = %s", (user_id,))
-        profile = {"nickname": row["nickname"] if row else ""}
-    else:
-        row = await fetchone(
-            "SELECT company_name, business_type, contact_phone FROM user_b2b_profiles WHERE user_id = %s",
-            (user_id,),
-        )
-        if row:
-            profile = {
-                "company_name":  row["company_name"],
-                "business_type": row["business_type"],
-                "contact_phone": row["contact_phone"],
-            }
-
     return {
         "user_id":         user["user_id"],
         "email":           user["email"],
-        "user_type":       user["user_type"],
+        "user_type":       USER_TYPE,
         "role":            user.get("role", "user"),
-        "status":          user.get("status", "active"),
+        "status":          "active",
         "created_at":      str(user["created_at"]) if user.get("created_at") else None,
-        "tier":            effective_tier,
-        "tier_expires_at": user["tier_expires_at"].isoformat() if user.get("tier_expires_at") else None,
         # 비어 있지 않으면 소셜 가입 회원 → 탈퇴할 때 비밀번호 대신 "탈퇴" 입력
         "social_providers": await social_providers(user_id),
         # False면 소셜로 가입한 회원 → 마이페이지 비밀번호 변경을 숨긴다
         "has_password": await has_password_login(user_id),
-        **profile,
+        "nickname": await nickname_of(user_id),
     }
 
 
 @router.get("/summary")
 async def get_my_summary(payload: dict = Depends(get_current_user)):
-    """앱 메뉴(드로어) 위쪽 요약: 이름 · 회원 구분 · 등급 · 가격 알림 개수/한도 · 목표가 도달 수.
+    """앱 메뉴(드로어) 위쪽 요약: 이름 · 가격 알림 개수/한도 · 목표가 도달 수.
     메뉴를 열 때마다 불리므로 DB만 가볍게 읽는다."""
     from app.database import fetchone
+    from app.routers.auth import USER_TYPE, nickname_of
     from app.services.price_alerts import alert_summary
     user_id = int(payload["sub"])
-    user = await fetchone("SELECT user_type, email FROM users WHERE user_id = %s", (user_id,))
+    user = await fetchone("SELECT email FROM users WHERE user_id = %s", (user_id,))
     if not user:
         raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다")
 
-    if user["user_type"] == "b2b":
-        row = await fetchone("SELECT company_name FROM user_b2b_profiles WHERE user_id = %s", (user_id,))
-        name = row["company_name"] if row else ""
-    else:
-        row = await fetchone("SELECT nickname FROM user_b2c_profiles WHERE user_id = %s", (user_id,))
-        name = row["nickname"] if row else ""
-    if not name:
-        name = (user.get("email") or "").split("@")[0]   # 이름이 비어 있으면 이메일 앞부분
+    name = await nickname_of(user_id) or (user.get("email") or "").split("@")[0]   # 이름이 비어 있으면 이메일 앞부분
 
     return {
         "display_name": name,
-        "user_type": user["user_type"],
+        "user_type": USER_TYPE,
         **await alert_summary(user_id),
-        # 시장 알림(사업자)은 아직 없다 → 생기면 오늘 받은 개수를 채운다. 앱은 null이면 이 칸을 숨긴다
-        "market_alerts_today": None,
     }
 
 
 @router.get("/alerts")
 async def get_my_alerts(payload: dict = Depends(get_current_user)):
-    """개인: 지금 최저가 · 목표가 / 승인된 사업자: + 매입 신호 · 역대 평균 대비 · 그래프"""
+    """지금 최저가 · 목표가 · 과거 최저가 평균과의 차이"""
     from app.services.price_alerts import list_alerts
     return {"alerts": await list_alerts(int(payload["sub"]))}
 

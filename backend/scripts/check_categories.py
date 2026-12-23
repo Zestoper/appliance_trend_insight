@@ -34,7 +34,7 @@ LG 퓨리케어 하이드로타워 HY703RWLA
 
 
 async def main():
-    from app.routers.b2b_search_analysis import detect_category, product_key_for
+    from app.services.product_match import detect_category, product_key_for
     for n in NAMES:
         model, _ = product_key_for(n)
         try:

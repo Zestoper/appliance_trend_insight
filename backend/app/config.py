@@ -18,10 +18,8 @@ NAVER_NEWS_URL      = "https://openapi.naver.com/v1/search/news.json"
 NAVER_DATALAB_URL   = "https://openapi.naver.com/v1/datalab/search"
 YOUTUBE_SEARCH_URL  = "https://www.googleapis.com/youtube/v3/search"
 
-# B2B 공통 상수
-B2B_SHOPPING_DISPLAY = int(os.getenv("B2B_SHOPPING_DISPLAY", "100"))
-B2B_RAG_CHUNK_LEN    = int(os.getenv("B2B_RAG_CHUNK_LEN", "130"))
-B2B_CI_MULTIPLIER    = float(os.getenv("B2B_CI_MULTIPLIER", "1.5"))
+# 검색량 예측 백테스트의 신뢰구간 배수
+FORECAST_CI_MULTIPLIER = float(os.getenv("FORECAST_CI_MULTIPLIER", "1.5"))
 
 # 공공데이터 API
 PUBLIC_DATA_API_KEY = os.getenv("PUBLIC_DATA_API_KEY", "")  # data.go.kr 통합 키
@@ -31,17 +29,6 @@ KEPCO_API_KEY       = os.getenv("KEPCO_API_KEY", "")        # 한전 bigdata.kep
 # Groq
 GROQ_PRIMARY_MODEL   = os.getenv("GROQ_PRIMARY_MODEL",   "openai/gpt-oss-120b")
 GROQ_FALLBACK_MODEL  = os.getenv("GROQ_FALLBACK_MODEL",  "openai/gpt-oss-20b")
-GROQ_CACHE_TTL       = int(os.getenv("GROQ_CACHE_TTL",   "14400"))  # 4시간
-
-# 토스페이먼츠 (결제창 방식 — 단건 결제, 자동 정기결제 아님)
-TOSS_CLIENT_KEY = os.getenv("TOSS_CLIENT_KEY", "")
-TOSS_SECRET_KEY = os.getenv("TOSS_SECRET_KEY", "")
-# 개발용 우회: true면 토스 결제창/승인 API를 거치지 않고 바로 등급을 지급한다 (SKIP_EMAIL_VERIFICATION과 동일한 패턴)
-SKIP_PAYMENT_VERIFICATION = os.getenv("SKIP_PAYMENT_VERIFICATION", "false").strip().lower() == "true"
-
-# B2B 유료 등급 (월 단위 단건 결제, 수동 갱신)
-TIER_PRICES = {"silver": 2900, "gold": 5900, "platinum": 9900}
-TIER_NAMES  = {"silver": "실버", "gold": "골드", "platinum": "플래티넘"}
 
 NAVER_HEADERS = {
     "X-Naver-Client-Id": NAVER_CLIENT_ID,
@@ -321,7 +308,3 @@ LINE_NAME_MAP = [
 def category_from_line_name(text: str):
     t = (text or "").upper()
     return next((cat for kw, cat in LINE_NAME_MAP if kw.upper() in t), None)
-
-_POS_WORDS = ['좋', '만족', '추천', '훌륭', '최고', '편리', '깔끔', '빠름', '조용', '완벽', '괜찮', '가성비', '예쁘', '튼튼', '탁월', '우수']
-_NEG_WORDS = ['아쉽', '실망', '불만', '문제', '고장', '소음', '느림', '비쌈', '불편', '나쁨', '최악', '반품', '환불', '하자', '불량']
-_STOP = {'있어', '이렇게', '그리고', '하지만', '있는', '하는', '있고', '않아', '것이', '수도', '이나', '이제', '이것', '에서', '으로', '부터', '같이', '때문', '이라', '하고', '에도', '까지', '이라고', '이런', '정도', '이상', '라서'}

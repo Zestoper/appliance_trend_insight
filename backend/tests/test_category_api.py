@@ -3,7 +3,7 @@ import os
 os.environ.setdefault("JWT_SECRET", "test")
 
 import app.routers.naver as nv
-import app.routers.b2b_search_analysis as bsa
+import app.services.product_match as pm
 
 
 def test_category_api_and_cache(monkeypatch):
@@ -12,7 +12,7 @@ def test_category_api_and_cache(monkeypatch):
     async def fake_detect(q, hint="", model=None):
         calls.append(q)
         return "의류관리기"
-    monkeypatch.setattr(bsa, "detect_category", fake_detect)
+    monkeypatch.setattr(pm, "detect_category", fake_detect)
     nv._CATEGORY_CACHE.clear()
     r1 = asyncio.run(nv.get_category("LG  뉴 스타일러"))
     r2 = asyncio.run(nv.get_category("LG 뉴 스타일러"))
@@ -23,6 +23,6 @@ def test_category_api_and_cache(monkeypatch):
 def test_category_api_not_found(monkeypatch):
     async def none_detect(q, hint="", model=None):
         return None
-    monkeypatch.setattr(bsa, "detect_category", none_detect)
+    monkeypatch.setattr(pm, "detect_category", none_detect)
     nv._CATEGORY_CACHE.clear()
     assert asyncio.run(nv.get_category("아이폰 16 프로"))["category"] is None

@@ -39,18 +39,10 @@ class SignupB2C(_EmailBody):
     agree_terms: bool = False   # [필수] 이용약관 · 개인정보 수집 이용 동의
 
 
-class SignupB2B(_EmailBody):
-    password: str
-    company_name: str
-    business_type: str
-    contact_phone: str
-    agree_terms: bool = False
-
-
 # ── 약관 동의 기록 ───────────────────────────────────────────────────────
 # 약관이 바뀌면 TERMS_VERSION을 올린다 → 누가 어느 버전에 언제 동의했는지 users에 남는다
 # (프론트 frontend/src/legal/legalInfo.js 의 시행일과 맞춘다)
-TERMS_VERSION = "2026-11-21"
+TERMS_VERSION = "2026-12-30"
 
 
 async def ensure_account_tables():
@@ -74,36 +66,39 @@ async def ensure_account_tables():
     await ensure_alert_tables()
 
 
-async def create_member(email: str, password_hash: str, user_type: str, *, status: str = "active",
-                        nickname: str | None = None, b2b: tuple | None = None,
+async def create_member(email: str, password_hash: str, nickname: str | None = None,
                         social: tuple | None = None) -> int:
     """회원 생성 · 프로필 · (소셜 연결) · 약관 동의 기록을 하나의 트랜잭션으로.
     중간에 하나라도 실패하면 아무것도 남지 않는다 → '약관 기록 없는 회원'이 생기지 않는다.
-    b2b = (company_name, business_type, contact_phone) · social = (provider, provider_id)"""
+    social = (provider, provider_id)"""
     from app.database import get_pool
     pool = await get_pool()
     async with pool.acquire() as conn:
         async with conn.transaction():
             user_id = await conn.fetchval(
                 "INSERT INTO users (email, password_hash, user_type, status, terms_agreed_at, terms_version) "
-                "VALUES ($1, $2, $3, $4, NOW(), $5) RETURNING user_id",
-                email, password_hash, user_type, status, TERMS_VERSION,
+                "VALUES ($1, $2, 'b2c', 'active', NOW(), $3) RETURNING user_id",
+                email, password_hash, TERMS_VERSION,
             )
-            if b2b:
-                await conn.execute(
-                    "INSERT INTO user_b2b_profiles (user_id, company_name, business_type, contact_phone) "
-                    "VALUES ($1, $2, $3, $4)", user_id, *b2b,
-                )
-            else:
-                await conn.execute(
-                    "INSERT INTO user_b2c_profiles (user_id, nickname) VALUES ($1, $2)", user_id, nickname or "회원",
-                )
+            await conn.execute(
+                "INSERT INTO user_b2c_profiles (user_id, nickname) VALUES ($1, $2)", user_id, nickname or "회원",
+            )
             if social:
                 await conn.execute(
                     "INSERT INTO user_social_accounts (provider, provider_id, user_id) VALUES ($1, $2, $3)",
                     social[0], social[1], user_id,
                 )
     return user_id
+
+
+# 회원은 한 종류뿐이다. 이미 배포된 안드로이드 앱이 이 값으로 메뉴를 정해서 응답에는 계속 담아 준다
+USER_TYPE = "b2c"
+
+
+async def nickname_of(user_id: int) -> str:
+    from app.database import fetchone
+    row = await fetchone("SELECT nickname FROM user_b2c_profiles WHERE user_id = %s", (user_id,))
+    return (row["nickname"] if row else "") or ""
 
 
 def _require_terms(agree: bool):
@@ -161,28 +156,13 @@ async def signup_b2c(body: SignupB2C):
     _require_terms(body.agree_terms)
     if await get_user_by_email(body.email):
         raise HTTPException(status_code=409, detail="이미 가입된 이메일입니다")
-    user_id = await create_member(body.email, hash_password(body.password), "b2c", nickname=body.nickname)
-    return {"token": make_token(user_id, "b2c"), "user_type": "b2c", "nickname": body.nickname}
-
-
-@router.post("/signup/b2b")
-async def signup_b2b(body: SignupB2B):
-    from app.database import get_user_by_email
-    _require_terms(body.agree_terms)
-    if not body.company_name.strip() or not body.business_type.strip():
-        raise HTTPException(status_code=400, detail="회사명과 업종을 입력해 주세요")
-    if await get_user_by_email(body.email):
-        raise HTTPException(status_code=409, detail="이미 가입된 이메일입니다")
-    user_id = await create_member(body.email, hash_password(body.password), "b2b", status="pending",
-                                  b2b=(body.company_name, body.business_type, body.contact_phone))
-    # 승인 전에도 로그인 상태로 개인 기능은 쓸 수 있게 토큰을 준다 (B2B API는 require_b2b가 승인 여부로 막는다)
-    return {"token": make_token(user_id, "b2b"), "user_type": "b2b", "company_name": body.company_name,
-            "status": "pending", "tier": "free", "tier_expires_at": None}
+    user_id = await create_member(body.email, hash_password(body.password), body.nickname)
+    return {"token": make_token(user_id), "user_type": USER_TYPE, "nickname": body.nickname}
 
 
 @router.post("/login")
 async def login(body: LoginRequest):
-    from app.database import get_user_by_email, fetchone
+    from app.database import get_user_by_email
     user = await get_user_by_email(body.email)
     if not user:
         raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 올바르지 않습니다")
@@ -190,26 +170,12 @@ async def login(body: LoginRequest):
         raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 올바르지 않습니다")
     if not user["is_active"]:
         raise HTTPException(status_code=403, detail="비활성화된 계정입니다")
-    # 승인 대기(pending) · 거절(rejected)도 로그인은 된다 → 개인 기능은 계속 쓰고
-    # 응답의 status로 화면에서 안내한다 (B2B API는 require_b2b가 승인된 회원만 통과시킨다)
-
-    extra = {}
-    if user["user_type"] == "b2c":
-        profile = await fetchone("SELECT nickname FROM user_b2c_profiles WHERE user_id = %s", (user["user_id"],))
-        extra["nickname"] = profile["nickname"] if profile else ""
-    else:
-        profile = await fetchone("SELECT company_name FROM user_b2b_profiles WHERE user_id = %s", (user["user_id"],))
-        extra["company_name"] = profile["company_name"] if profile else ""
-        from app.database import get_user_tier
-        extra["tier"] = await get_user_tier(user["user_id"])
-        extra["tier_expires_at"] = user["tier_expires_at"].isoformat() if user.get("tier_expires_at") else None
-
     return {
-        "token":     make_token(user["user_id"], user["user_type"], role=user.get("role", "user")),
-        "user_type": user["user_type"],
+        "token":     make_token(user["user_id"], role=user.get("role", "user")),
+        "user_type": USER_TYPE,
         "role":      user.get("role", "user"),
-        "status":    user.get("status", "active"),
-        **extra,
+        "status":    "active",
+        "nickname":  await nickname_of(user["user_id"]),
     }
 
 
@@ -218,36 +184,24 @@ async def get_me(payload: dict = Depends(get_current_user)):
     """토큰 자체는 유효해도(서명 OK, 만료 전) 그 사이 탈퇴·비활성화됐을 수 있으니
     매번 DB를 다시 조회한다 — 프론트가 앱 로드 시 이걸 호출해서 localStorage에 남아있는
     낡은 로그인 상태를 걸러내는 용도."""
-    from app.database import fetchone, get_user_tier
+    from app.database import fetchone
     user = await fetchone("SELECT * FROM users WHERE user_id = %s", (int(payload["sub"]),))
     if not user or not user["is_active"]:
         raise HTTPException(status_code=401, detail="유효하지 않은 사용자입니다")
-
-    extra = {}
-    if user["user_type"] == "b2c":
-        profile = await fetchone("SELECT nickname FROM user_b2c_profiles WHERE user_id = %s", (user["user_id"],))
-        extra["nickname"] = profile["nickname"] if profile else ""
-        extra["tier"] = "free"
-        extra["tier_expires_at"] = None
-    else:
-        profile = await fetchone("SELECT company_name FROM user_b2b_profiles WHERE user_id = %s", (user["user_id"],))
-        extra["company_name"] = profile["company_name"] if profile else ""
-        extra["tier"] = await get_user_tier(user["user_id"])
-        extra["tier_expires_at"] = user["tier_expires_at"].isoformat() if user.get("tier_expires_at") else None
 
     # 앱이 이 API 하나로 회원 정보를 다 받을 수 있게 (예전에는 /api/user/me를 따로 불렀다)
     #  social_providers: 비어 있지 않으면 소셜로 연결된 회원 → 탈퇴 시 "탈퇴" 입력
     #  has_password: False면 소셜로 가입한 회원 → 비밀번호 변경 메뉴 숨김
     return {
         "user_id":          user["user_id"],
-        "user_type":        user["user_type"],
+        "user_type":        USER_TYPE,
         "role":             user.get("role", "user"),
-        "status":           user.get("status", "active"),
+        "status":           "active",
         "email":            user["email"],
         "created_at":       user["created_at"].isoformat() if user.get("created_at") else None,
         "social_providers": await social_providers(user["user_id"]),
         "has_password":     await has_password_login(user["user_id"]),
-        **extra,
+        "nickname":         await nickname_of(user["user_id"]),
     }
 
 
@@ -371,6 +325,7 @@ async def password_reset_confirm(body: ResetConfirm):
 WITHDRAW_CONFIRM_WORD = "탈퇴"
 
 # 자식 테이블부터 지운다 (DB에 ON DELETE CASCADE가 없어도 안전하도록)
+# user_b2b_profiles · payments는 예전 사업자 기능의 테이블 — DB에 남아 있는 동안은 탈퇴할 때 같이 지워야 한다
 _WITHDRAW_TABLES = [
     "price_alert", "payments", "user_social_accounts", "password_resets",
     "user_b2c_profiles", "user_b2b_profiles",

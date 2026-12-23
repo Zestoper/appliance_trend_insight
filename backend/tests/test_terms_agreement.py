@@ -78,14 +78,6 @@ def test_가입하면_회원과_약관_기록이_한_번에_저장되고_커밋(
     assert log[-1] == ("commit",)
 
 
-def test_기업_회원도_동의_필수(monkeypatch):
-    setup(monkeypatch)
-    body = auth.SignupB2B(email="c@d.com", password="pw123456", company_name="회사", business_type="유통", contact_phone="")
-    with pytest.raises(HTTPException) as e:
-        asyncio.run(auth.signup_b2b(body))
-    assert e.value.status_code == 400
-
-
 def test_소셜_가입_중간에_실패하면_전부_되돌림(monkeypatch):
     log = setup(monkeypatch, fail_on="user_social_accounts")
     info = {"provider_id": "9", "email": None, "email_verified": False, "name": "카카오"}

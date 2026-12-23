@@ -28,7 +28,7 @@ sys.stdout.reconfigure(line_buffering=True)
 
 from app.database import get_pool, close_pool
 import app.dependencies as deps
-from app.services.price_service import _init_tables, price_snapshot_loop, price_alert_loop
+from app.services.price_service import _init_tables, price_snapshot_loop
 from app.services.public_data import ext_data_refresh_loop
 from app.routers.insights import router as insights_router
 from app.routers.naver import router as naver_router
@@ -38,7 +38,6 @@ from app.routers.admin import router as admin_router
 from app.routers.user import router as user_router
 from app.routers.home import router as home_router
 from app.routers.analysis import router as analysis_router
-from app.routers.b2b import router as b2b_router
 from app.routers.product_info import router as product_info_router
 
 if TYPE_CHECKING:
@@ -106,14 +105,12 @@ async def lifespan(app: FastAPI):
     from app.routers.analysis import warm_trend_cache
     asyncio.create_task(warm_trend_cache())
 
-    alert_task = asyncio.create_task(price_alert_loop())
     ext_data_task = asyncio.create_task(ext_data_refresh_loop())
 
     yield
 
     if snapshot_task:
         snapshot_task.cancel()
-    alert_task.cancel()
     ext_data_task.cancel()
     mem_task.cancel()
     await close_pool()
@@ -122,8 +119,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 # 무거운 API가 끝나면 메모리를 운영체제에 돌려주고 사용량을 로그로 남긴다 (메모리 초과 원인 추적용)
-_HEAVY_PATHS = ("/api/b2b/search-analysis", "/api/trend", "/api/report", "/api/ai-analysis",
-                "/api/timing", "/api/b2b/", "/api/insights")
+_HEAVY_PATHS = ("/api/trend", "/api/report", "/api/ai-analysis",
+                "/api/timing", "/api/insights")
 
 
 # 무거운 API(외부 페이지 여러 개 수집 + 파싱 + LLM)는 동시에 2개까지만 처리하고 나머지는 줄을 세운다.
@@ -179,10 +176,8 @@ app.include_router(oauth_router)
 app.include_router(admin_router)
 app.include_router(user_router)
 app.include_router(analysis_router)
-app.include_router(b2b_router)
 app.include_router(home_router)
 app.include_router(product_info_router)
-# 결제(토스페이먼츠)는 출시에서 뺐다. 다시 켤 때 app/routers/payments.py를 등록하면 된다
 
 
 # UptimeRobot 무료 모니터는 HEAD 로 확인한다 → GET 만 받으면 405 로 "Down" 표시됨

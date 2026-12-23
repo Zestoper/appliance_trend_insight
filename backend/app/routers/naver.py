@@ -190,7 +190,7 @@ async def get_category(name: str = Query(..., min_length=1, max_length=200)):
     순서: 품목 이름 → 다나와 카테고리(같은 모델 · 묶음 상품 제외) → 라인 이름. 못 찾으면 {"category": null}.
     돌려주는 품목 이름은 /api/naver/products 의 category 값으로 그대로 쓸 수 있다."""
     import time
-    from app.routers.b2b_search_analysis import detect_category, product_key_for
+    from app.services.product_match import detect_category, product_key_for
     key = " ".join(name.split())
     hit = _CATEGORY_CACHE.get(key)
     if hit and hit[0] > time.time():

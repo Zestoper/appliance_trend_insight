@@ -254,13 +254,12 @@ async def _collect_daily_prices():
     now = datetime.utcnow()
     today_str = now.strftime("%Y-%m-%d")
     slot = (now.hour // 6) * 6
-    seven_days_ago = (now.date() - timedelta(days=7)).strftime("%Y-%m-%d")
     print(f"[snapshot] {today_str} {slot:02d}h 가격 수집 시작")
 
     _RENTAL_KW_SNAP = ["렌탈", "월렌탈", "렌탈료", "구독", "리스", "할부월"]
 
-    # B2B 모니터용 카테고리 스냅샷 → price_history 테이블 저장
-    _B2B_CATS = [
+    # 하루 평균가를 price_history 테이블에 남기는 품목 (품목 안 가격 위치 · 가격 흐름 답변이 쓴다)
+    _HISTORY_CATS = [
         "에어컨", "냉장고", "세탁기", "건조기", "TV",
         "공기청정기", "로봇청소기", "식기세척기", "전기밥솥", "전자레인지",
     ]
@@ -319,8 +318,7 @@ async def _collect_daily_prices():
             await upsert_price(cat.strip().lower(), cat, min_p, today_str, slot)
             print(f"[snapshot]   {cat}: avg={avg_p:,}원 min={min_p:,}원 n={len(prices)}")
 
-            # B2B 카테고리면 price_history 에도 저장 (브랜드 + 가격 티어 포함)
-            if cat in _B2B_CATS:
+            if cat in _HISTORY_CATS:
                 brand_map: dict[str, list[int]] = {}
                 for it in valid_items:
                     b = (it.get("maker") or it.get("brand") or "").strip()
@@ -439,7 +437,7 @@ async def _collect_daily_prices():
 
     # 품목별 예측 모델 선택 (백테스트) — 숫자 몇백 개라 메모리 부담 없음
     try:
-        from app.routers.b2b_search_analysis import refresh_model_choice
+        from app.services.forecast_backtest import refresh_model_choice
         picked = await refresh_model_choice()
         print("[snapshot]   예측 모델 선택: " + ", ".join(f"{c}={v['label']}" for c, v in picked.items()))
     except Exception as e:
@@ -500,206 +498,4 @@ async def price_snapshot_loop():
         await asyncio.sleep(6 * 3600)  # 서버가 계속 깨어 있으면 6시간마다 확인 (실제 수집은 하루 1회)
 
 
-async def backfill_category_price_history(category: str, today: date) -> None:
-    """
-    Danawa 가격 이력으로 price_history 테이블을 어제까지 백필한다.
-    오늘 데이터는 이미 저장돼 있으므로 today 미만(yesterday and before)만 삽입.
-    카테고리 TOP5 제품을 Danawa에서 조회해 날짜별 평균/최소/최대를 집계한다.
-    """
-    from app.database import execute as db_exec, fetchall
-    from app.routers.naver import search_products
-    from app.utils.helpers import strip_html
-
-    today_str = str(today)
-
-    # 이미 14일 이상 데이터가 있으면 백필 불필요
-    existing = await fetchall(
-        "SELECT COUNT(*) AS cnt FROM price_history WHERE category = %s",
-        (category,),
-    )
-    if existing and existing[0]["cnt"] >= 14:
-        return
-
-    logger.info("[backfill] %s 시작", category)
-
-    # TOP5 제품 목록
-    try:
-        raw = await search_products(query=category, page=1, display=10, sort="sim", category=category)
-        from app.utils.price_guard import sanitize_items
-        items = sanitize_items(raw.get("items", []))[:5]
-    except Exception as e:
-        logger.warning("[backfill] 제품 조회 실패 [%s]: %s", category, e)
-        return
-
-    if not items:
-        return
-
-    # 날짜 → 가격 목록
-    date_prices: dict[str, list[int]] = {}
-
-    for item in items:
-        product_name = strip_html(item.get("title", ""))
-        try:
-            result = await get_danawa_price_history(category, product_name)
-            for entry in result.get("history", []):
-                d, p = entry["period"], entry["price"]
-                # 오늘 미만 + 유효 가격만
-                if d < today_str and p > 0:
-                    date_prices.setdefault(d, []).append(p)
-        except Exception as e:
-            logger.warning("[backfill] Danawa 조회 실패 [%s]: %s", product_name, e)
-        await asyncio.sleep(0.8)
-
-    if not date_prices:
-        logger.info("[backfill] %s Danawa 데이터 없음", category)
-        return
-
-    # 날짜별 집계 → price_history 삽입
-    inserted = 0
-    for d, prices in sorted(date_prices.items()):
-        if not prices:
-            continue
-        prices_s = sorted(prices)
-        avg = int(sum(prices) / len(prices))
-        mn  = prices_s[0]
-        mx  = prices_s[-1]
-        med = prices_s[len(prices_s) // 2]
-        try:
-            await db_exec(
-                """
-                INSERT INTO price_history
-                    (category, snapshot_date, avg_price, min_price, max_price,
-                     median_price, total_products, brand_data)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (category, snapshot_date) DO UPDATE SET
-                    avg_price      = EXCLUDED.avg_price,
-                    min_price      = EXCLUDED.min_price,
-                    max_price      = EXCLUDED.max_price,
-                    median_price   = EXCLUDED.median_price,
-                    total_products = EXCLUDED.total_products
-                """,
-                (category, d, avg, mn, mx, med, len(prices), _json.dumps([])),
-            )
-            inserted += 1
-        except Exception as e:
-            logger.warning("[backfill] INSERT 실패 [%s %s]: %s", category, d, e)
-
-    logger.info("[backfill] %s 완료 — %d일치 삽입", category, inserted)
-
-
-async def price_alert_loop():
-    """매일 예측 검증 (가격 알림 확인은 price_snapshot_loop에서 매일 수집 뒤에 돈다 — services/price_alerts.py)"""
-    import asyncio
-    while True:
-        await asyncio.sleep(24 * 3600)
-        try:
-            await verify_predictions()
-        except Exception as e:
-            logger.warning("[prediction] 검증 실패: %s", e)
-
-
 # ── 예측 적중률 트래킹 ──────────────────────────────────────────────────────
-
-# 신호별 "맞다"고 판정하는 기준 (30일 후 가격 변동률)
-_CORRECT_RULES = {
-    "buy":     lambda pct: pct <= 5,    # 매입 적기: 30일 후 5% 이내 상승 or 하락
-    "watch":   lambda pct: pct <= -3,   # 하락 추세: 실제로 3% 이상 하락
-    "neutral": lambda pct: abs(pct) < 5, # 보합: 5% 이내 변동
-    "caution": lambda pct: pct >= 3,    # 상승 추세: 실제로 3% 이상 상승
-    "wait":    lambda pct: pct >= 5,    # 가격 상승: 실제로 5% 이상 상승
-    # 한국어 키
-    "매입 적기":  lambda pct: pct <= 5,
-    "구매 추천":  lambda pct: pct <= 5,
-    "하락 추세":  lambda pct: pct <= -3,
-    "관망 권장":  lambda pct: pct <= 5,
-    "상승 추세":  lambda pct: pct >= 3,
-    "가격 상승":  lambda pct: pct >= 5,
-    "보합":      lambda pct: abs(pct) < 5,
-    "적정가":    lambda pct: abs(pct) < 5,
-}
-
-
-async def save_prediction(category: str, signal_type: str, avg_price: int):
-    """대시보드 로드 시 오늘의 예측 신호를 기록 (하루 1회, 중복 무시)"""
-    from app.database import execute
-    today = date.today().isoformat()
-    try:
-        await execute(
-            """INSERT INTO b2b_prediction_log
-               (category, signal_type, price_at_pred, predicted_at)
-               VALUES (%s, %s, %s, %s)
-               ON CONFLICT (category, predicted_at) DO NOTHING""",
-            (category, signal_type, avg_price, today),
-        )
-    except Exception as e:
-        logger.debug("[prediction] 저장 스킵 [%s]: %s", category, e)
-
-
-async def verify_predictions():
-    """30일 이상 지난 미검증 예측을 price_history와 비교해 was_correct 업데이트"""
-    from app.database import fetchall, execute
-    cutoff = (date.today() - timedelta(days=30)).isoformat()
-    rows = await fetchall(
-        """SELECT id, category, signal_type, price_at_pred, predicted_at
-           FROM b2b_prediction_log
-           WHERE was_correct IS NULL AND predicted_at <= %s""",
-        (cutoff,),
-    )
-    for r in rows:
-        verify_date = (date.fromisoformat(str(r["predicted_at"])) + timedelta(days=30)).isoformat()
-        actual = await fetchall(
-            """SELECT avg_price FROM price_history
-               WHERE category = %s AND snapshot_date >= %s
-               ORDER BY snapshot_date ASC LIMIT 1""",
-            (r["category"], verify_date),
-        )
-        if not actual:
-            continue
-        current_price = int(actual[0]["avg_price"])
-        base_price    = int(r["price_at_pred"])
-        change_pct    = (current_price - base_price) / base_price * 100
-
-        rule = _CORRECT_RULES.get(r["signal_type"])
-        correct = int(rule(change_pct)) if rule else None
-
-        await execute(
-            """UPDATE b2b_prediction_log
-               SET verified_at=%s, price_at_verify=%s, price_change_pct=%s, was_correct=%s
-               WHERE id=%s""",
-            (verify_date, current_price, round(change_pct, 2), correct, r["id"]),
-        )
-        logger.info("[prediction] 검증 완료 [%s %s] 변동 %.1f%% → %s",
-                    r["category"], r["signal_type"], change_pct, "정답" if correct else "오답")
-
-
-async def get_prediction_accuracy(days: int = 90) -> dict:
-    """최근 N일 예측 적중률 통계 반환"""
-    from app.database import fetchall
-    since = (date.today() - timedelta(days=days)).isoformat()
-    rows = await fetchall(
-        """SELECT signal_type, was_correct, COUNT(*) AS cnt
-           FROM b2b_prediction_log
-           WHERE predicted_at >= %s AND was_correct IS NOT NULL
-           GROUP BY signal_type, was_correct""",
-        (since,),
-    )
-    total, correct = 0, 0
-    by_signal: dict = {}
-    for r in rows:
-        sig = r["signal_type"]
-        cnt = int(r["cnt"])
-        total += cnt
-        if r["was_correct"]:
-            correct += cnt
-        if sig not in by_signal:
-            by_signal[sig] = {"correct": 0, "total": 0}
-        by_signal[sig]["total"] += cnt
-        if r["was_correct"]:
-            by_signal[sig]["correct"] += cnt
-
-    overall = round(correct / total * 100, 1) if total else None
-    detail  = [
-        {"signal": k, "accuracy": round(v["correct"] / v["total"] * 100, 1), "total": v["total"]}
-        for k, v in by_signal.items() if v["total"] > 0
-    ]
-    return {"days": days, "total_predictions": total, "overall_accuracy": overall, "by_signal": detail}

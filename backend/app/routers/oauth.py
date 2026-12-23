@@ -27,6 +27,7 @@ from pydantic import BaseModel
 from jose import jwt
 
 from app.auth import make_token, hash_password, JWT_SECRET, JWT_ALGORITHM
+from app.routers.auth import USER_TYPE
 
 router = APIRouter(prefix="/api/auth", tags=["oauth"])
 
@@ -151,7 +152,7 @@ async def _create_social_user(provider: str, info: dict, nickname: str) -> dict:
         else f"{provider}_{info['provider_id']}@social.local"
     # 비밀번호로는 로그인할 수 없도록 아무도 모르는 임의 값을 해시해서 넣는다
     user_id = await create_member(
-        email, hash_password(secrets.token_urlsafe(32)), "b2c",
+        email, hash_password(secrets.token_urlsafe(32)),
         nickname=(nickname or info["name"] or "회원")[:100],
         social=(provider, info["provider_id"]),
     )
@@ -212,8 +213,8 @@ async def social_complete(body: SocialCompleteRequest):
     provider, info = read
     # 두 번 눌렀거나 그 사이 다른 창에서 가입됐으면 새로 만들지 않고 그 계정으로 로그인
     user = await _find_user(provider, info) or await _create_social_user(provider, info, (body.nickname or "").strip())
-    token = make_token(user["user_id"], user["user_type"], role=user.get("role", "user"))
-    return {"token": token, "user_type": user["user_type"]}
+    token = make_token(user["user_id"], role=user.get("role", "user"))
+    return {"token": token, "user_type": USER_TYPE}
 
 
 @router.get("/{provider}/login")
@@ -285,7 +286,7 @@ async def social_callback(provider: str, code: str = "", state: str = "", error:
     if blocked:
         return _fail(blocked)
 
-    token = make_token(user["user_id"], user["user_type"], role=user.get("role", "user"))
+    token = make_token(user["user_id"], role=user.get("role", "user"))
     # 토큰은 # 뒤(fragment)에 붙인다 — 브라우저가 서버로 보내지 않아 접속 기록(로그)에 남지 않는다
     return RedirectResponse(f"{FRONTEND_URL}/oauth/callback#token={token}")
 
@@ -367,5 +368,5 @@ async def social_token_login(body: SocialTokenRequest):
     blocked = _account_blocked(user)
     if blocked:
         raise HTTPException(status_code=403, detail=blocked)
-    return {"token": make_token(user["user_id"], user["user_type"], role=user.get("role", "user")),
-            "user_type": user["user_type"]}
+    return {"token": make_token(user["user_id"], role=user.get("role", "user")),
+            "user_type": USER_TYPE}
